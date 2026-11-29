@@ -80,6 +80,8 @@ namespace FunticoGamesSDK.UserDataProviders
 					return data.FinalTickets >= amount;
 				case EntryFeeType.PrivateTickets:
 					return data.PrivateTickets >= amount;
+				case EntryFeeType.FanTickets:
+					return data.FanTickets >= amount;
 				case EntryFeeType.Free:
 					return true;
 				default:

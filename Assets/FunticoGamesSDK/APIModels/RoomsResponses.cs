@@ -50,7 +50,8 @@ namespace FunticoGamesSDK.APIModels
         FinalTickets = 4,
         Free = 5,
         InventoryItem = 6,
-        PrivateTickets = 7
+        PrivateTickets = 7,
+        FanTickets = 8
     }
 
     public class ErrorResponse

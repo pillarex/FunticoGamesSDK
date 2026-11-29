@@ -11,6 +11,7 @@ namespace FunticoGamesSDK.APIModels.UserData
         public uint FinalTickets { get; set; }
         public uint SemiFinalTickets { get; set; }
         public uint PrivateTickets { get; set; }
+        public uint FanTickets { get; set; }
         public bool KYCVerified { get; set; }
     }   
 }

@@ -272,6 +272,7 @@ namespace FunticoGamesSDK.RoomsProviders
 				case EntryFeeType.SemifinalsTickets:
 				case EntryFeeType.FinalTickets:
 				case EntryFeeType.PrivateTickets:
+				case EntryFeeType.FanTickets:
 					text =
 						$"You don't have enough {ticketName} to participate!\nGet more {ticketName} by engaging with the Funtico platform features (Daily Spin, Tico Bar, Capsules, etc.)";
 					break;

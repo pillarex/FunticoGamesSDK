@@ -19,6 +19,7 @@ namespace FunticoGamesSDK.APIModels.UserData
         public int PlatformId { get; set; }
         public int UserId { get; set; }
         public uint PrivateTickets { get; set; }
+        public uint FanTickets { get; set; }
         public bool KYCVerified { get; set; }
         public string AvatarUrl { get; set; }
         public string AvatarType { get; set; }
