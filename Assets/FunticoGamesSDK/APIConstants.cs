@@ -107,6 +107,9 @@ namespace FunticoGamesSDK
         public static string Get_Campaign_Levels => API + "/Campaign/levels";
         public static string Post_Campaign_Start_Level => API + "/Campaign/start-level";
         public static string Post_Campaign_Complete_Level => API + "/Campaign/complete-level";
+        public static string Get_Campaign_Guest_Config => API + "/Campaign/guest/config";
+        public static string Post_Campaign_Guest_Session => API + "/Campaign/guest/session";
+        public static string Post_Campaign_Guest_Claim => API + "/Campaign/guest/claim";
 
         #endregion
 

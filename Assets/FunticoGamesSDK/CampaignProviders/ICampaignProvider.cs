@@ -67,5 +67,41 @@ namespace FunticoGamesSDK.CampaignProviders
         /// Returns null if the rules are absent (locked level) or unparsable.
         /// </summary>
         CampaignStarRules GetCampaignStarRules(CampaignLevelDto level);
+
+        /// <summary>
+        /// Whether this game lets players without an account play the campaign, and how many levels.
+        /// Needs no sign-in. Returns a disabled config when the request fails.
+        /// </summary>
+        UniTask<GuestCampaignConfigResponse> GetGuestCampaignConfig();
+
+        /// <summary>
+        /// Plays the campaign without an account: resumes this device's guest (kept in PlayerPrefs) or
+        /// creates one. Until a player signs in, GetCampaignLevels / StartCampaignLevel /
+        /// CompleteCampaignLevel play as this guest. A stored guest that is no longer valid is replaced
+        /// automatically. Returns null on failure; GetLastCampaignError() then says why
+        /// (GuestModeDisabled, TooManyGuests, ...). Rewards a guest earns are paid only after
+        /// ClaimGuestCampaign. Levels past MaxLevels fail with SignInRequired.
+        /// </summary>
+        UniTask<GuestCampaignSessionResponse> StartGuestCampaign();
+
+        /// <summary>True while the Campaign calls play as a guest (a guest session, no signed-in player).</summary>
+        bool IsGuest();
+
+        /// <summary>True when this device has a guest whose progress can still be claimed.</summary>
+        bool HasGuestCampaignProgress();
+
+        /// <summary>
+        /// After the player signs in: moves this device's guest progress into the account. Per level the
+        /// better result is kept; the guest's earned rewards are paid to the account (not twice). Returns
+        /// null when there is no guest, when it was already claimed or is unknown (the device forgets it),
+        /// or on failure (the guest is kept; GetLastCampaignError() says why).
+        /// </summary>
+        UniTask<GuestCampaignClaimResponse> ClaimGuestCampaign();
+
+        /// <summary>Drops this device's guest without claiming it. Its progress can no longer be reached.</summary>
+        void ForgetGuestCampaign();
+
+        /// <summary>The Error code of the last failed Campaign call (e.g. SignInRequired), or null.</summary>
+        string GetLastCampaignError();
     }
 }

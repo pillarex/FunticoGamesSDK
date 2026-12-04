@@ -95,6 +95,66 @@ namespace FunticoGamesSDK.APIModels
         public int MaxStars { get; set; }
     }
 
+    /// <summary>Whether this game lets players without an account play the campaign.</summary>
+    public class GuestCampaignConfigResponse
+    {
+        public bool Enabled { get; set; }
+
+        /// <summary>Guests may play the first N levels; null = the whole campaign.</summary>
+        public int? MaxLevels { get; set; }
+    }
+
+    /// <summary>A started guest session; the Campaign methods now play as this guest.</summary>
+    public class GuestCampaignSessionResponse
+    {
+        public Guid GuestId { get; set; }
+
+        /// <summary>Only when the guest was just created. The SDK stores it; never log it.</summary>
+        public string GuestSecret { get; set; }
+
+        /// <summary>True when this device got a new guest.</summary>
+        public bool Created { get; set; }
+
+        /// <summary>Bearer token of the guest. The SDK uses it for the Campaign calls.</summary>
+        public string Token { get; set; }
+
+        /// <summary>When the guest session ends; call StartGuestCampaign again after it.</summary>
+        public DateTime ExpiresAt { get; set; }
+
+        /// <summary>Guests may play the first N levels; null = the whole campaign.</summary>
+        public int? MaxLevels { get; set; }
+    }
+
+    /// <summary>What ClaimGuestCampaign moved into the signed-in account.</summary>
+    public class GuestCampaignClaimResponse
+    {
+        /// <summary>False when this account had already claimed this guest (nothing changed this time).</summary>
+        public bool Claimed { get; set; }
+
+        /// <summary>Levels the account had not completed before.</summary>
+        public int LevelsAdded { get; set; }
+
+        /// <summary>Levels where the guest had more stars; the better result is kept.</summary>
+        public int LevelsImproved { get; set; }
+
+        /// <summary>Rewards earned as a guest, now on their way to the account.</summary>
+        public int RewardsQueued { get; set; }
+
+        public int CompletedLevels { get; set; }
+        public int TotalStarsEarned { get; set; }
+    }
+
+    /// <summary>Guest campaign error codes (the Error field of a failed Campaign response).</summary>
+    public static class GuestCampaignErrors
+    {
+        public const string GuestModeDisabled = "GuestModeDisabled";
+        public const string GuestNotFound = "GuestNotFound";
+        public const string GuestAlreadyClaimed = "GuestAlreadyClaimed";
+        public const string SignInRequired = "SignInRequired";
+        public const string TooManyGuests = "TooManyGuests";
+        public const string GuestNotAllowed = "GuestNotAllowed";
+    }
+
     public class CampaignStarRules
     {
         public List<CampaignStarRuleCondition> Win { get; set; } = new List<CampaignStarRuleCondition>();

@@ -5,7 +5,9 @@ using FunticoGamesSDK.APIModels;
 using FunticoGamesSDK.Encryption;
 using FunticoGamesSDK.NetworkUtils;
 using FunticoGamesSDK.SessionsManagement;
+using FunticoGamesSDK.AuthDataProviders;
 using Newtonsoft.Json;
+using UnityEngine;
 using UnityEngine.Networking;
 using Logger = FunticoGamesSDK.Logging.Logger;
 
@@ -23,15 +25,26 @@ namespace FunticoGamesSDK.CampaignProviders
 
         private readonly IPayloadSigner _signer;
         private readonly IClientSessionManager _clientSessionManager;
+        private readonly IAuthDataProvider _authDataProvider;
+        private readonly string _guestStorageKey;
 
         private CampaignAvailabilityResponse _availability;
         private CampaignLevelsResponse _levels;
         private StartLevelResponse _activeAttempt;
 
-        public CampaignProvider(IPayloadSigner signer, IClientSessionManager clientSessionManager)
+        // Guest campaign: the guest's bearer token, used while no player is signed in.
+        private string _guestToken;
+        // Whose progress _levels / _activeAttempt hold, so a sign-in never shows the guest's.
+        private bool _stateIsGuest;
+        private string _lastError;
+
+        public CampaignProvider(IPayloadSigner signer, IClientSessionManager clientSessionManager,
+            IAuthDataProvider authDataProvider = null, string publicGameKey = null)
         {
             _signer = signer;
             _clientSessionManager = clientSessionManager;
+            _authDataProvider = authDataProvider;
+            _guestStorageKey = "funtico.campaignGuest." + (publicGameKey ?? "");
         }
 
         #region Public
@@ -42,7 +55,7 @@ namespace FunticoGamesSDK.CampaignProviders
                 return _availability;
 
             (bool success, CampaignAvailabilityResponse response) =
-                await HTTPClient.Get<CampaignAvailabilityResponse>(APIConstants.Get_Campaign_Availability);
+                await HTTPClient.Get<CampaignAvailabilityResponse>(APIConstants.Get_Campaign_Availability, null, CampaignToken);
             if (!success || response == null)
             {
                 Logger.LogError("Failed to get campaign availability");
@@ -57,11 +70,12 @@ namespace FunticoGamesSDK.CampaignProviders
 
         public async UniTask<CampaignLevelsResponse> GetCampaignLevels(bool useCache = true)
         {
+            SyncStateOwner();
             if (_levels != null && useCache)
                 return _levels;
 
             (bool success, CampaignLevelsResponse response) =
-                await HTTPClient.Get<CampaignLevelsResponse>(APIConstants.Get_Campaign_Levels);
+                await HTTPClient.Get<CampaignLevelsResponse>(APIConstants.Get_Campaign_Levels, RememberError, CampaignToken);
             if (!success || response == null)
             {
                 Logger.LogError("Failed to get campaign levels");
@@ -76,9 +90,14 @@ namespace FunticoGamesSDK.CampaignProviders
 
         public async UniTask<StartLevelResponse> StartCampaignLevel(Guid levelId)
         {
+            SyncStateOwner();
             var url = $"{APIConstants.Post_Campaign_Start_Level}?levelId={levelId}";
             (bool success, StartLevelResponse response) = await HTTPClient.Post<StartLevelResponse>(url, null,
-                www => HTTPClient.DefaultErrorHandler(www));
+                www =>
+                {
+                    RememberError(www);
+                    HTTPClient.DefaultErrorHandler(www);
+                }, CampaignToken);
             if (!success || response == null)
             {
                 Logger.LogError("Failed to start campaign level");
@@ -89,12 +108,17 @@ namespace FunticoGamesSDK.CampaignProviders
             return _activeAttempt;
         }
 
-        public StartLevelResponse GetActiveCampaignAttempt() => _activeAttempt;
+        public StartLevelResponse GetActiveCampaignAttempt()
+        {
+            SyncStateOwner();
+            return _activeAttempt;
+        }
 
         public void AbandonCampaignAttempt() => _activeAttempt = null;
 
         public async UniTask<CompleteLevelResponse> CompleteCampaignLevel(Dictionary<string, double> metrics)
         {
+            SyncStateOwner();
             if (_activeAttempt == null)
             {
                 Logger.LogError("No active campaign attempt. Call StartCampaignLevel before CompleteCampaignLevel.");
@@ -134,9 +158,10 @@ namespace FunticoGamesSDK.CampaignProviders
                 APIConstants.Post_Campaign_Complete_Level, request,
                 www =>
                 {
+                    RememberError(www);
                     ClearAttemptIfDead(www);
                     HTTPClient.DefaultErrorHandler(www);
-                });
+                }, CampaignToken);
             if (!success || response == null)
             {
                 Logger.LogError("Failed to complete campaign level");
@@ -181,9 +206,172 @@ namespace FunticoGamesSDK.CampaignProviders
             }
         }
 
+        public async UniTask<GuestCampaignConfigResponse> GetGuestCampaignConfig()
+        {
+            (bool success, GuestCampaignConfigResponse response) =
+                await HTTPClient.Get<GuestCampaignConfigResponse>(APIConstants.Get_Campaign_Guest_Config, RememberError);
+            if (!success || response == null)
+            {
+                Logger.LogError("Failed to get guest campaign config");
+                return new GuestCampaignConfigResponse();
+            }
+
+            return response;
+        }
+
+        public async UniTask<GuestCampaignSessionResponse> StartGuestCampaign()
+        {
+            _lastError = null;
+            if (IsPlayerSignedIn)
+            {
+                Logger.LogError("A player is signed in; the guest campaign is for players without an account.");
+                return null;
+            }
+
+            var stored = ReadStoredGuest();
+            var session = await RequestGuestSession(stored);
+            if (session == null && stored != null &&
+                (_lastError == GuestCampaignErrors.GuestNotFound || _lastError == GuestCampaignErrors.GuestAlreadyClaimed))
+            {
+                // The stored guest can no longer play: start a fresh one.
+                ForgetGuestCampaign();
+                session = await RequestGuestSession(null);
+            }
+
+            if (session == null)
+            {
+                Logger.LogError($"Failed to start the guest campaign ({_lastError ?? "network"})");
+                return null;
+            }
+
+            if (session.Created && !string.IsNullOrEmpty(session.GuestSecret))
+                WriteStoredGuest(new StoredGuest { GuestId = session.GuestId, GuestSecret = session.GuestSecret });
+
+            _guestToken = session.Token;
+            SyncStateOwner();
+            return session;
+        }
+
+        public bool IsGuest() => !IsPlayerSignedIn && _guestToken != null;
+
+        public bool HasGuestCampaignProgress() => ReadStoredGuest() != null;
+
+        public async UniTask<GuestCampaignClaimResponse> ClaimGuestCampaign()
+        {
+            _lastError = null;
+            if (!IsPlayerSignedIn)
+            {
+                Logger.LogError("Sign the player in before claiming guest campaign progress.");
+                return null;
+            }
+
+            var stored = ReadStoredGuest();
+            if (stored == null)
+                return null;
+
+            (bool success, GuestCampaignClaimResponse response) = await HTTPClient.Post<GuestCampaignClaimResponse>(
+                APIConstants.Post_Campaign_Guest_Claim, stored, RememberError);
+            if (!success || response == null)
+            {
+                if (_lastError == GuestCampaignErrors.GuestNotFound || _lastError == GuestCampaignErrors.GuestAlreadyClaimed)
+                    ForgetGuestCampaign();
+                else
+                    Logger.LogError($"Failed to claim guest campaign progress ({_lastError ?? "network"})");
+                return null;
+            }
+
+            ForgetGuestCampaign();
+            _guestToken = null;
+            _availability = null;
+            _levels = null;
+            _activeAttempt = null;
+            return response;
+        }
+
+        public void ForgetGuestCampaign()
+        {
+            PlayerPrefs.DeleteKey(_guestStorageKey);
+            PlayerPrefs.Save();
+        }
+
+        public string GetLastCampaignError() => _lastError;
+
         #endregion
 
         #region Private
+
+        private bool IsPlayerSignedIn => !string.IsNullOrEmpty(_authDataProvider?.GetUserToken());
+
+        /// <summary>null = the player's token (HTTPClient's default); the guest token while playing as a guest.</summary>
+        private string CampaignToken => IsPlayerSignedIn ? null : _guestToken;
+
+        /// <summary>Drops the level list and tracked attempt when they belong to the other identity.</summary>
+        private void SyncStateOwner()
+        {
+            var guestNow = IsGuest();
+            if (_stateIsGuest == guestNow)
+                return;
+
+            _stateIsGuest = guestNow;
+            _levels = null;
+            _activeAttempt = null;
+        }
+
+        private async UniTask<GuestCampaignSessionResponse> RequestGuestSession(StoredGuest stored)
+        {
+            _lastError = null;
+            object body = stored != null ? (object)stored : new Dictionary<string, object>();
+            (bool success, GuestCampaignSessionResponse response) = await HTTPClient.Post<GuestCampaignSessionResponse>(
+                APIConstants.Post_Campaign_Guest_Session, body, RememberError);
+            return success ? response : null;
+        }
+
+        private void RememberError(UnityWebRequest www)
+        {
+            _lastError = null;
+            var body = www?.downloadHandler?.text;
+            if (string.IsNullOrEmpty(body))
+                return;
+
+            try
+            {
+                _lastError = JsonConvert.DeserializeObject<CampaignErrorBody>(body)?.Error;
+            }
+            catch (Exception)
+            {
+                // Not a structured campaign error body.
+            }
+        }
+
+        private StoredGuest ReadStoredGuest()
+        {
+            var raw = PlayerPrefs.GetString(_guestStorageKey, null);
+            if (string.IsNullOrEmpty(raw))
+                return null;
+
+            try
+            {
+                var guest = JsonConvert.DeserializeObject<StoredGuest>(raw);
+                return guest != null && guest.GuestId != Guid.Empty && !string.IsNullOrEmpty(guest.GuestSecret) ? guest : null;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private void WriteStoredGuest(StoredGuest guest)
+        {
+            PlayerPrefs.SetString(_guestStorageKey, JsonConvert.SerializeObject(guest));
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>The device's guest, also the body of guest/session and guest/claim.</summary>
+        private class StoredGuest
+        {
+            public Guid GuestId { get; set; }
+            public string GuestSecret { get; set; }
+        }
 
         private static bool ValidateMetrics(Dictionary<string, double> metrics)
         {

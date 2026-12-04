@@ -12,7 +12,7 @@ namespace FunticoGamesSDK
 
 		private void SetupCampaignProvider()
 		{
-			_campaignProvider = new CampaignProvider(_signer, _clientSessionManager);
+			_campaignProvider = new CampaignProvider(_signer, _clientSessionManager, _authDataProvider, _publicGameKey);
 		}
 
 		public UniTask<CampaignAvailabilityResponse> GetCampaignAvailability(bool useCache = true) =>
@@ -40,5 +40,19 @@ namespace FunticoGamesSDK
 
 		public CampaignStarRules GetCampaignStarRules(CampaignLevelDto level) =>
 			_campaignProvider.GetCampaignStarRules(level);
+
+		public UniTask<GuestCampaignConfigResponse> GetGuestCampaignConfig() => _campaignProvider.GetGuestCampaignConfig();
+
+		public UniTask<GuestCampaignSessionResponse> StartGuestCampaign() => _campaignProvider.StartGuestCampaign();
+
+		public bool IsGuest() => _campaignProvider.IsGuest();
+
+		public bool HasGuestCampaignProgress() => _campaignProvider.HasGuestCampaignProgress();
+
+		public UniTask<GuestCampaignClaimResponse> ClaimGuestCampaign() => _campaignProvider.ClaimGuestCampaign();
+
+		public void ForgetGuestCampaign() => _campaignProvider.ForgetGuestCampaign();
+
+		public string GetLastCampaignError() => _campaignProvider.GetLastCampaignError();
 	}
 }
