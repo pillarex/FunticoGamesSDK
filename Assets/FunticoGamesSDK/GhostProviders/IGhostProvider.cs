@@ -79,7 +79,12 @@ namespace FunticoGamesSDK.GhostProviders
         /// including this fight). Signed with the report. At most 32 KB in UTF-8; a larger one fails with
         /// <c>DataTooLarge</c> and nothing is recorded, so report again without it.
         /// </param>
-        UniTask<GhostReportResponse> ReportGhostResult(Guid matchId, GhostOutcome outcome, string fightHash = null, string matchData = null);
+        /// <param name="facts">
+        /// Optional: quest facts of this fight (see ReportQuestFacts), signed with the result. Invalid facts are
+        /// left out with a logged error; the result itself is still sent.
+        /// </param>
+        UniTask<GhostReportResponse> ReportGhostResult(Guid matchId, GhostOutcome outcome, string fightHash = null, string matchData = null,
+            IList<QuestFact> facts = null);
 
         /// <summary>
         /// Fetches what the player's ghosts did in the pool. The <c>New*</c> counts are the fights

@@ -5,6 +5,7 @@ using Cysharp.Threading.Tasks;
 using FunticoGamesSDK.APIModels;
 using FunticoGamesSDK.Encryption;
 using FunticoGamesSDK.NetworkUtils;
+using FunticoGamesSDK.QuestsProviders;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -68,7 +69,7 @@ namespace FunticoGamesSDK.CommunityGoalProviders
 
         public async UniTask<CompleteGoalAttemptResponse> CompleteGoalAttempt(GoalAttemptDto attempt, long contribution,
             double? clientDurationSeconds = null, IDictionary<string, double> metrics = null, string fightHash = null,
-            string strikeData = null)
+            string strikeData = null, IList<QuestFact> facts = null)
         {
             if (attempt == null || attempt.AttemptId == Guid.Empty || attempt.GoalId == Guid.Empty)
                 return Fail<CompleteGoalAttemptResponse>(CommunityGoalErrorCodes.AttemptNotFound,
@@ -91,7 +92,8 @@ namespace FunticoGamesSDK.CommunityGoalProviders
                 ClientDurationSeconds = clientDurationSeconds,
                 Metrics = metrics != null ? new Dictionary<string, double>(metrics) : null,
                 FightHash = fightHash,
-                StrikeData = string.IsNullOrEmpty(strikeData) ? null : strikeData
+                StrikeData = string.IsNullOrEmpty(strikeData) ? null : strikeData,
+                Facts = QuestFactsCheck.ForResult(facts, "Community Goal attempt")
             };
 
             var signed = await PayloadSigning.Sign(_signer, PayloadKind.CommunityGoal, Id(attempt.AttemptId), payload);
@@ -388,6 +390,9 @@ namespace FunticoGamesSDK.CommunityGoalProviders
             public Dictionary<string, double> Metrics { get; set; }
             public string FightHash { get; set; }
             public string StrikeData { get; set; }
+
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public List<QuestFact> Facts { get; set; }
         }
 
         #endregion

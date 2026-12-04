@@ -76,9 +76,13 @@ namespace FunticoGamesSDK.CommunityGoalProviders
         /// sent signed with the result. The one of each player's best strike is kept and can be read back with
         /// GetCommunityGoalStrike. Too long: <c>DataTooLarge</c>, nothing counted, the attempt stays open.
         /// </param>
+        /// <param name="facts">
+        /// Optional: quest facts of this attempt (see ReportQuestFacts), signed with the result. Invalid facts are
+        /// left out with a logged error; the result itself is still sent.
+        /// </param>
         UniTask<CompleteGoalAttemptResponse> CompleteGoalAttempt(GoalAttemptDto attempt, long contribution,
             double? clientDurationSeconds = null, IDictionary<string, double> metrics = null, string fightHash = null,
-            string strikeData = null);
+            string strikeData = null, IList<QuestFact> facts = null);
 
         /// <summary>
         /// Fetches a player's best strike on a goal by the <c>BestStrikeId</c> of their leaderboard row, with the

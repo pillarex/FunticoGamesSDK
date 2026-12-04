@@ -4,6 +4,7 @@ using Cysharp.Threading.Tasks;
 using FunticoGamesSDK.APIModels;
 using FunticoGamesSDK.Encryption;
 using FunticoGamesSDK.NetworkUtils;
+using FunticoGamesSDK.QuestsProviders;
 using FunticoGamesSDK.SessionsManagement;
 using FunticoGamesSDK.AuthDataProviders;
 using Newtonsoft.Json;
@@ -116,7 +117,7 @@ namespace FunticoGamesSDK.CampaignProviders
 
         public void AbandonCampaignAttempt() => _activeAttempt = null;
 
-        public async UniTask<CompleteLevelResponse> CompleteCampaignLevel(Dictionary<string, double> metrics)
+        public async UniTask<CompleteLevelResponse> CompleteCampaignLevel(Dictionary<string, double> metrics, IList<QuestFact> facts = null)
         {
             SyncStateOwner();
             if (_activeAttempt == null)
@@ -136,7 +137,8 @@ namespace FunticoGamesSDK.CampaignProviders
                 AttemptId = attempt.AttemptId,
                 LevelId = attempt.LevelId,
                 Metrics = metrics,
-                GameEvents = gameEvents
+                GameEvents = gameEvents,
+                Facts = QuestFactsCheck.ForResult(facts, "campaign level")
             };
 
             var signed = await PayloadSigning.Sign(_signer, PayloadKind.Campaign, attempt.AttemptId.ToString(), payload);
@@ -433,6 +435,9 @@ namespace FunticoGamesSDK.CampaignProviders
             public Guid LevelId { get; set; }
             public Dictionary<string, double> Metrics { get; set; }
             public List<string> GameEvents { get; set; }
+
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public List<QuestFact> Facts { get; set; }
         }
 
         /// <summary>Minimal shape of the backend's structured error body.</summary>

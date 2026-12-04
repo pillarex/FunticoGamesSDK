@@ -51,7 +51,7 @@ namespace FunticoGamesSDK
 		public UniTask<bool> CompletePractice(int score, Dictionary<string, int> collected) =>
 			_userDataService.CompletePractice(score, collected);
 
-		public UniTask<bool> CompletePractice(int score, Dictionary<string, int> collected, List<string> gameEvents) =>
-			_userDataService.CompletePractice(score, collected, gameEvents);
+		public UniTask<bool> CompletePractice(int score, Dictionary<string, int> collected, List<string> gameEvents, IList<QuestFact> facts = null) =>
+			_userDataService.CompletePractice(score, collected, gameEvents, facts);
 	}
 }

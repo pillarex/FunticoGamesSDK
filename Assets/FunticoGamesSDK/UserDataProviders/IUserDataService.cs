@@ -20,7 +20,10 @@ namespace FunticoGamesSDK.UserDataProviders
 		/// <summary>Submits a practice result together with what the run collected.</summary>
 		UniTask<bool> CompletePractice(int score, Dictionary<string, int> collected);
 
-		/// <summary>Submits a practice result together with what the run collected and the events it logged.</summary>
-		UniTask<bool> CompletePractice(int score, Dictionary<string, int> collected, List<string> gameEvents);
+		/// <summary>
+		/// Submits a practice result together with what the run collected, the events it logged and, optionally,
+		/// its quest facts (see ReportQuestFacts). Invalid facts are left out with a logged error; the result is still sent.
+		/// </summary>
+		UniTask<bool> CompletePractice(int score, Dictionary<string, int> collected, List<string> gameEvents, IList<QuestFact> facts = null);
 	}
 }

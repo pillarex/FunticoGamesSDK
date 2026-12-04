@@ -147,6 +147,18 @@ namespace FunticoGamesSDK
 
         #endregion
 
+        #region Quests
+
+        public static string Get_Quests => API + "/Quests";
+        public static string Post_Quests_Claim => API + "/Quests/claim";
+        public static string Post_Quests_Ack => API + "/Quests/ack";
+        public static string Post_Quests_Fact => API + "/Quests/fact";
+        public static string Get_Loadout => API + "/Loadout";
+        public static string Put_Loadout => API + "/Loadout";
+        public static string Post_Loadout_Players => API + "/Loadout/players";
+
+        #endregion
+
         #region Session
 
         #region Client

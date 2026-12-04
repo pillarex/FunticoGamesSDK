@@ -33,8 +33,8 @@ namespace FunticoGamesSDK
 
 		public void AbandonCampaignAttempt() => _campaignProvider.AbandonCampaignAttempt();
 
-		public UniTask<CompleteLevelResponse> CompleteCampaignLevel(Dictionary<string, double> metrics) =>
-			_campaignProvider.CompleteCampaignLevel(metrics);
+		public UniTask<CompleteLevelResponse> CompleteCampaignLevel(Dictionary<string, double> metrics, IList<QuestFact> facts = null) =>
+			_campaignProvider.CompleteCampaignLevel(metrics, facts);
 
 		public T GetCampaignLevelConfig<T>(CampaignLevelDto level) => _campaignProvider.GetCampaignLevelConfig<T>(level);
 

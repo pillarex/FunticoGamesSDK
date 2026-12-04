@@ -32,8 +32,8 @@ namespace FunticoGamesSDK
 			_ghostProvider.UploadGhostSnapshot(pool, attributes, snapshotJson);
 
 		public UniTask<GhostReportResponse> ReportGhostResult(Guid matchId, GhostOutcome outcome, string fightHash = null,
-			string matchData = null) =>
-			_ghostProvider.ReportGhostResult(matchId, outcome, fightHash, matchData);
+			string matchData = null, IList<QuestFact> facts = null) =>
+			_ghostProvider.ReportGhostResult(matchId, outcome, fightHash, matchData, facts);
 
 		public UniTask<GhostReportSummaryResponse> GetGhostReportSummary(string pool) =>
 			_ghostProvider.GetGhostReportSummary(pool);

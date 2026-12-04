@@ -7,6 +7,7 @@ using FunticoGamesSDK.APIModels;
 using FunticoGamesSDK.APIModels.UserData;
 using FunticoGamesSDK.Encryption;
 using FunticoGamesSDK.NetworkUtils;
+using FunticoGamesSDK.QuestsProviders;
 
 namespace FunticoGamesSDK.UserDataProviders
 {
@@ -101,7 +102,7 @@ namespace FunticoGamesSDK.UserDataProviders
 
 		public UniTask<bool> CompletePractice(int score, Dictionary<string, int> collected) => CompletePractice(score, collected, null);
 
-		public async UniTask<bool> CompletePractice(int score, Dictionary<string, int> collected, List<string> gameEvents)
+		public async UniTask<bool> CompletePractice(int score, Dictionary<string, int> collected, List<string> gameEvents, IList<QuestFact> facts = null)
 		{
 			// The run id survives a failed submit, so retrying the same result cannot be counted twice;
 			// a successful submit starts the next run with a fresh one.
@@ -113,7 +114,8 @@ namespace FunticoGamesSDK.UserDataProviders
 				Score = score,
 				RunId = _practiceRunId,
 				Collected = collected != null && collected.Count > 0 ? collected : null,
-				GameEvents = gameEvents != null && gameEvents.Count > 0 ? new List<string>(gameEvents) : null
+				GameEvents = gameEvents != null && gameEvents.Count > 0 ? new List<string>(gameEvents) : null,
+				Facts = QuestFactsCheck.ForResult(facts, "practice result")
 			};
 
 			var userId = userData.UserId.ToString(CultureInfo.InvariantCulture);

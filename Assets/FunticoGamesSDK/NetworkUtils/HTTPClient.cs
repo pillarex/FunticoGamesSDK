@@ -118,9 +118,15 @@ namespace FunticoGamesSDK.NetworkUtils
             return new Tuple<bool, string>(success, success ? getRequest.downloadHandler.text : null);
         }
 
-        public static async Task<Tuple<bool, T>> Post<T>(string endPoint, object data, Action<UnityWebRequest> errorHandler = null, string tokenToUse = null)
+        public static Task<Tuple<bool, T>> Post<T>(string endPoint, object data, Action<UnityWebRequest> errorHandler = null, string tokenToUse = null) =>
+            Send<T>(RequestType.POST, endPoint, data, errorHandler, tokenToUse);
+
+        public static Task<Tuple<bool, T>> Put<T>(string endPoint, object data, Action<UnityWebRequest> errorHandler = null, string tokenToUse = null) =>
+            Send<T>(RequestType.PUT, endPoint, data, errorHandler, tokenToUse);
+
+        private static async Task<Tuple<bool, T>> Send<T>(RequestType type, string endPoint, object data, Action<UnityWebRequest> errorHandler, string tokenToUse)
         {
-            using UnityWebRequest getRequest = CreateRequest(endPoint, tokenToUse, RequestType.POST, data);
+            using UnityWebRequest getRequest = CreateRequest(endPoint, tokenToUse, type, data);
             getRequest.SendWebRequest();
 
             while (!getRequest.isDone) await DelayAsync(0.01f);
@@ -286,6 +292,7 @@ namespace FunticoGamesSDK.NetworkUtils
         {
             GET = 0,
             POST = 1,
+            PUT = 2,
         }
     }
 

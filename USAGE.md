@@ -16,7 +16,8 @@ Complete reference guide for all public methods in Funtico SDK.
 10. [Inventory Methods](#inventory-methods)
 11. [Ghost Matchmaking Methods](#ghost-matchmaking-methods)
 12. [Community Goal Methods](#community-goal-methods)
-13. [Usage Examples](#usage-examples)
+13. [Quests and Loadout Methods](#quests-and-loadout-methods)
+14. [Usage Examples](#usage-examples)
 
 ---
 
@@ -99,6 +100,7 @@ public interface IPayloadSigner
 | `CompleteCampaignLevel` | `Sign` | `Campaign` | the attempt id |
 | `ReportGhostResult` | `Sign` | `Ghost` | `matchId` |
 | `CompleteGoalAttempt` | `Sign` | `CommunityGoal` | the attempt id |
+| `ReportQuestFacts` | `Sign` | `QuestFact` | the report id (lowercase, with hyphens) |
 | `CreateSession_Client`, `UpdateSession_Client` | `EncryptSession` | | the player's `UserId` |
 | `ReconnectToUnfinishedSession_Client` | `DecryptSession` | | the player's `UserId` |
 
@@ -521,6 +523,7 @@ else
 - Score data is AES-encrypted and HMAC-hashed for anti-cheat protection
 - The server records the result in Hall of Fame as a Practice game type
 - Collected counts left over from a run that never submitted are sent with the next practice result; a key that is not open for practice earns nothing there
+- To send quest facts with the result (see [`ReportQuestFacts`](#reportquestfacts)), use `CompletePractice(score, collected, gameEvents, facts)`. That overload sends exactly what you pass and clears nothing: read the recorded counts and events with `GetCurrentSessionCollected_Client` and `GetCurrentSessionEvents_Client`, and clear them yourself once it returns `true`
 - Use `GetRecentRewards` afterwards to show what the run paid
 
 ---
@@ -2666,11 +2669,12 @@ Completes the tracked attempt and submits gameplay metrics.
 
 **Signature:**
 ```csharp
-public UniTask<CompleteLevelResponse> CompleteCampaignLevel(Dictionary<string, double> metrics)
+public UniTask<CompleteLevelResponse> CompleteCampaignLevel(Dictionary<string, double> metrics, IList<QuestFact> facts = null)
 ```
 
 **Parameters:**
 - `metrics` - Flat metric dictionary describing the play-through: **1-32 entries, key length 1-64, finite values. Fractional values are legal** (do not round or truncate)
+- `facts` - Optional: quest facts of this level (see [`ReportQuestFacts`](#reportquestfacts)), signed together with the result. Invalid facts are left out with a logged error; the result itself is still sent
 
 **Returns:** `UniTask<CompleteLevelResponse>` - Result (or null on failure — validation error, no active attempt, or network/server error)
 
@@ -3389,7 +3393,8 @@ Reports the fight of a match.
 
 **Signature:**
 ```csharp
-public UniTask<GhostReportResponse> ReportGhostResult(Guid matchId, GhostOutcome outcome, string fightHash = null, string matchData = null)
+public UniTask<GhostReportResponse> ReportGhostResult(Guid matchId, GhostOutcome outcome, string fightHash = null, string matchData = null,
+    IList<QuestFact> facts = null)
 ```
 
 **Parameters:**
@@ -3397,6 +3402,7 @@ public UniTask<GhostReportResponse> ReportGhostResult(Guid matchId, GhostOutcome
 - `outcome` - `GhostOutcome.Win`, `GhostOutcome.Loss` or `GhostOutcome.Draw`, from the player's point of view
 - `fightHash` - Optional: your hash of the fight (e.g. of its seed and inputs), kept with the match so the fight can be checked later. Up to 128 characters are kept
 - `matchData` - Optional: your evidence for a later check of this fight, in your own format (for example your run's log up to and including this fight). It is signed together with the report and kept with the match. At most 32 KB in UTF-8: a larger one fails with `DataTooLarge` and nothing is recorded, so report again without it
+- `facts` - Optional: quest facts of this fight (see [`ReportQuestFacts`](#reportquestfacts)), signed together with the result. Invalid facts are left out with a logged error; the result itself is still sent
 
 **Returns:** `UniTask<GhostReportResponse>` - The result, or null on failure
 
@@ -3647,7 +3653,7 @@ public UniTask<CommunityGoalLiveResponse> GetCommunityGoalLive(Guid goalId)
 public UniTask<StartGoalAttemptResponse> StartGoalAttempt(Guid goalId, string startData = null, bool paid = false)
 public UniTask<CompleteGoalAttemptResponse> CompleteGoalAttempt(GoalAttemptDto attempt, long contribution,
     double? clientDurationSeconds = null, IDictionary<string, double> metrics = null, string fightHash = null,
-    string strikeData = null)
+    string strikeData = null, IList<QuestFact> facts = null)
 public UniTask<CommunityGoalLeaderboardResponse> GetCommunityGoalLeaderboard(Guid goalId, int page = 1, int limit = 20)
 public UniTask<CommunityGoalHistoryResponse> GetCommunityGoalHistory(string chainKey, int page = 1, int limit = 10)
 public UniTask<CommunityGoalStrikeDto> GetCommunityGoalStrike(Guid goalId, Guid strikeId)
@@ -3765,6 +3771,7 @@ Completes an attempt with its contribution.
 - `metrics` - Optional: numbers for analytics, up to 16 keys are kept
 - `fightHash` - Optional: your hash of the attempt (e.g. of its seed and inputs) for a later check; up to 128 characters are kept
 - `strikeData` - Optional, up to 16 KB in UTF-8: your own data of the strike (e.g. the build and what a replay needs), sent signed with the result. The one of each player's best strike is kept and can be read back with `GetCommunityGoalStrike`. Too long: `DataTooLarge`, nothing counted and the attempt stays open, so send it again without it
+- `facts` - Optional: quest facts of this attempt (see [`ReportQuestFacts`](#reportquestfacts)), signed together with the result. Invalid facts are left out with a logged error; the result itself is still sent
 
 **CompleteGoalAttemptResponse Properties:**
 - `Reported` / `Accepted` (long) / `Capped` (bool) - `Accepted` is what counted; it is less than `Reported` (`Capped` = `true`) when the contribution exceeded the chain's plausibility limits
@@ -3888,6 +3895,140 @@ if (result.ClosedByMe)
 **Important Notes:**
 - All times are UTC
 - The last error belongs to the most recent Community Goal call that finished; check it right after the call that returned null
+
+---
+
+## Quests and Loadout Methods
+
+Quests are missions your game describes as data in its quests config: daily orders drawn for each player, career goals, streaks, rank tracks. The server counts what the player does (room, tournament, practice, campaign, Community Goal and ghost results) and the facts your game reports itself, completes quests and pays their rewards: at once, or when the player claims a manual quest. Quests need a signed-in player; for a guest every Quests and Loadout call except `GetLoadouts` fails with `GuestNotAllowed` without a request.
+
+Loadout is what a player wears: one owned item per slot of the config (a paint, a banner). The items are platform items the player owns.
+
+Every method calls the server (nothing is cached) and returns null on failure; `GetLastQuestError` then says why. Failures are logged and do not show an `IErrorHandler` popup.
+
+**Signatures:**
+```csharp
+public UniTask<QuestsResponse> GetQuests()
+public UniTask<QuestClaimResponse> ClaimQuest(string questId, string period = null)
+public UniTask<int?> AckQuests(IList<Guid> grantIds)
+public UniTask<QuestFactsResponse> ReportQuestFacts(IList<QuestFact> facts, Guid? reportId = null)
+public UniTask<LoadoutResponse> GetLoadout()
+public UniTask<LoadoutResponse> SetLoadout(string slot, long? itemId)
+public UniTask<LoadoutPlayersResponse> GetLoadouts(IList<int> userIds)
+public QuestErrorResponse GetLastQuestError()
+```
+
+### `GetQuests`
+
+The player's boards with every quest's progress, all metric values, and the completions the player has not been shown yet.
+
+**QuestsResponse Properties:**
+- `ServerTime` (DateTime)
+- `Boards` (List\<QuestBoardDto\>) - `Key`, `Kind` (`QuestBoardKinds.Rotating`: a few quests drawn for each player for every period; `List`: every quest at once; `Track`: quests in order, one tier after another), `Title`, `Period` and `NextResetAt` (rotating boards), `CurrentTier` / `NextTier` (track boards), `Data` (JToken, your own data as configured), `Quests`
+- `Quests` (List\<QuestStateDto\>) - `Id`, `Title`, `Text`, `Have` / `Need` (progress; `Have` can be past `Need`, so clamp it for a progress bar), `State` (`QuestStates.Active`, `Claimable`, `Claimed`), `Period` (`"life"`, a day `"d20261204"` or a week `"w20261130"`), `CompletedAt`, `Manual` (the player claims the rewards with `ClaimQuest`), `Rewards` (`Type`, `Amount`, `ItemId`, `Name`, for display), `Data`
+- `Metrics` (Dictionary\<string, long\>) - Every metric's current value, by metric id
+- `NewGrants` (List\<QuestGrantDto\>) - Completions not shown yet: `Id`, `QuestId`, `Board`, `Period`, `Title`, `State`, `CompletedAt`, `Rewards`, `Delivery` (`QuestDeliveries.None`, `Pending`, `Delivered`, `Failed`)
+
+Show each new grant once (a toast), then pass their ids to `AckQuests` so no device of the player shows them again.
+
+### `ClaimQuest`
+
+Claims the rewards of a completed manual quest (`State` = `Claimable`). `period` is the quest's `Period` as `GetQuests` returned it; leave it null for the current one. Claiming a quest that is already claimed returns its grant and pays nothing more. Returns `QuestClaimResponse.Grant`.
+
+### `AckQuests`
+
+Marks grants as shown, by `QuestGrantDto.Id`. Returns how many were marked (0 for an empty list, without a request), or null on failure.
+
+### `ReportQuestFacts`
+
+Reports something that happened in your game for quests to count: facts whose keys your quests config declares (they start with `"game."`). The report is encrypted and signed like other results. Up to 32 facts per report.
+
+**QuestFact Properties:**
+- `Key` (string) - 1-64 characters, e.g. `"game.boss_killed"`
+- `Value` (long?) - A whole number of 0 or more; 1 when null. Clamped to the config's limit
+- `Dims` (Dictionary\<string, object\>) - Details the config's metrics can filter on: strings, numbers or booleans. Only the dims the config declares are kept
+
+Facts over the config's limits (per report and per day) are dropped, not refused: `QuestFactsResponse` returns `Accepted`, `Dropped` and `Completed` (the ids of the quests this report completed). A report counts **once** per report id. The SDK makes the id when `reportId` is null and returns it in `ReportId`; after a failure `GetLastQuestError().ReportId` has it, so send the same facts again with that id.
+
+When a fact belongs to a run, pass it with the run's result instead (`facts` on `CompletePractice`, `CompleteCampaignLevel`, `CompleteGoalAttempt` and `ReportGhostResult`): it is signed together with the result and counts once with it. On those calls invalid facts are left out with a logged error and the result is still sent; `ReportQuestFacts` fails with `InvalidFacts` instead.
+
+**Usage:**
+```csharp
+var facts = new List<QuestFact>
+{
+    new QuestFact("game.boss_killed", 1, new Dictionary<string, object> { ["boss"] = "dragon" }),
+    new QuestFact("game.modules_crafted", 3)
+};
+
+QuestFactsResponse report = await FunticoSDK.Instance.ReportQuestFacts(facts);
+if (report == null)
+{
+    QuestErrorResponse error = FunticoSDK.Instance.GetLastQuestError();
+    if (error?.Error == QuestErrorCodes.RequestFailed && error.ReportId != null)
+        report = await FunticoSDK.Instance.ReportQuestFacts(facts, error.ReportId); // counts once
+}
+```
+
+### `GetLoadout`
+
+The player's slots: `LoadoutResponse.Slots`, each with `Slot` (key), `ItemId` (the item worn, or null) and `Owned` (the items of this slot the player owns). An item the player no longer owns is taken off.
+
+### `SetLoadout`
+
+Wears an owned item in a slot, or takes the slot off with `itemId` null. Returns the whole loadout.
+
+### `GetLoadouts`
+
+What other players wear, by `UserId` (as the Hall of Fame and leaderboards show them), at most 100 per call. Works before sign-in. `LoadoutPlayersResponse.Players` lists each player's `UserId` and `Worn` (item id by slot key; slots with nothing worn are left out).
+
+### `GetLastQuestError`
+
+**Returns:** `QuestErrorResponse` - `Error` (string code), `Message` (human-readable, may change) and `ReportId` (Guid?, `ReportQuestFacts` only), or null if the last call succeeded
+
+**Error codes (`QuestErrorCodes`):**
+- `QuestsDisabled` - The game has no quests switched on
+- `QuestNotFound` - `ClaimQuest`: no quest with this id
+- `NotClaimable` - `ClaimQuest`: the quest is not completed in that period, or it pays without a claim
+- `InvalidSignature` - `ReportQuestFacts`: the report could not be verified (check the private key passed to `Initialize`)
+- `InvalidFacts` - Set by the SDK before sending: a fact without a `Key` or with a longer one, a negative `Value`, no facts or more than 32
+- `SlotNotFound` - `SetLoadout`: the game has no slot with this key
+- `ItemNotAllowed` - `SetLoadout`: the item does not go into this slot
+- `ItemNotOwned` - `SetLoadout`: the player does not own the item
+- `LoadoutDisabled` - The game has no loadout slots
+- `InventoryUnavailable` - `SetLoadout`: the player's items could not be read just now. Try again
+- `TooManyPlayers` - `GetLoadouts`: more than 100 players in one call
+- `Busy` - Another update of the same player is running. Try again
+- `PlayerNotFound` - The player is not known to the game yet
+- `GuestNotAllowed` - Set by the SDK: no player is signed in
+- `Unauthorized` - Set by the SDK: the player's sign-in is not valid. Call `Authentication` first
+- `RequestFailed` - Set by the SDK: no connection, timeout, an unexpected response, or the payload signer could not sign the report (nothing was sent). `Message` has the details
+
+**Usage:**
+```csharp
+QuestsResponse quests = await FunticoSDK.Instance.GetQuests();
+if (quests == null)
+    return; // QuestsDisabled, GuestNotAllowed or a network error: hide the quests button
+
+foreach (QuestGrantDto grant in quests.NewGrants)
+    ShowToast($"Quest done: {grant.Title}");
+await FunticoSDK.Instance.AckQuests(quests.NewGrants.ConvertAll(grant => grant.Id));
+
+foreach (QuestBoardDto board in quests.Boards)
+foreach (QuestStateDto quest in board.Quests)
+{
+    ShowQuest(quest.Title, Math.Min(quest.Have, quest.Need), quest.Need, quest.State);
+    if (quest.State == QuestStates.Claimable)
+        await FunticoSDK.Instance.ClaimQuest(quest.Id, quest.Period);
+}
+
+LoadoutResponse loadout = await FunticoSDK.Instance.SetLoadout("paint", paintItemId);
+if (loadout == null && FunticoSDK.Instance.GetLastQuestError()?.Error == QuestErrorCodes.ItemNotOwned)
+    ShowMessage("You don't own this paint yet.");
+```
+
+**Important Notes:**
+- Quest progress is counted by the server; tournament results can reach quests some time after the tournament ends, not at once
+- The last error belongs to the most recent Quests or Loadout call that finished; check it right after the call that returned null
 
 ---
 

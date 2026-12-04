@@ -25,6 +25,9 @@ namespace FunticoGamesSDK.Encryption
 
         /// <summary>CompleteGoalAttempt. Salt id: the attempt id.</summary>
         CommunityGoal = 5,
+
+        /// <summary>ReportQuestFacts. Salt id: the report id (lowercase, with hyphens).</summary>
+        QuestFact = 6,
     }
 
     /// <summary>A signed result, as the API expects it: the encrypted payload and its hash.</summary>

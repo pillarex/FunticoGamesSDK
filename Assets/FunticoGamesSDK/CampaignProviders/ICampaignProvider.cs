@@ -54,7 +54,11 @@ namespace FunticoGamesSDK.CampaignProviders
         /// On success the recorded client-session events are cleared (they were delivered).
         /// </summary>
         /// <param name="metrics">Flat metric dictionary: 1-32 entries, key length 1-64, finite values. Fractional values are legal.</param>
-        UniTask<CompleteLevelResponse> CompleteCampaignLevel(Dictionary<string, double> metrics);
+        /// <param name="facts">
+        /// Optional: quest facts of this level (see ReportQuestFacts), signed with the result. Invalid facts are
+        /// left out with a logged error; the result itself is still sent.
+        /// </param>
+        UniTask<CompleteLevelResponse> CompleteCampaignLevel(Dictionary<string, double> metrics, IList<QuestFact> facts = null);
 
         /// <summary>
         /// Deserializes the level's LevelJsonData into the game-defined config type.

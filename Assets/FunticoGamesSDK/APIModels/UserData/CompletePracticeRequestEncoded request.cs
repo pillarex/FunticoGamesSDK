@@ -17,6 +17,10 @@ namespace FunticoGamesSDK.APIModels.UserData
         /// <summary>The run's logged events (RecordEvent_Client), as room results carry them; omitted when none were.</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public List<string> GameEvents { get; set; }
+
+        /// <summary>Quest facts of the run; omitted when none.</summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<QuestFact> Facts { get; set; }
     }
 
     public class CompletePracticeRequestEncoded

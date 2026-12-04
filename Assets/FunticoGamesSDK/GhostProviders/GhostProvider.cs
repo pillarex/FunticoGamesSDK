@@ -5,6 +5,7 @@ using Cysharp.Threading.Tasks;
 using FunticoGamesSDK.APIModels;
 using FunticoGamesSDK.Encryption;
 using FunticoGamesSDK.NetworkUtils;
+using FunticoGamesSDK.QuestsProviders;
 using Newtonsoft.Json;
 using UnityEngine.Networking;
 using Logger = FunticoGamesSDK.Logging.Logger;
@@ -87,7 +88,7 @@ namespace FunticoGamesSDK.GhostProviders
         }
 
         public async UniTask<GhostReportResponse> ReportGhostResult(Guid matchId, GhostOutcome outcome, string fightHash = null,
-            string matchData = null)
+            string matchData = null, IList<QuestFact> facts = null)
         {
             if (!Enum.IsDefined(typeof(GhostOutcome), outcome))
                 return Fail<GhostReportResponse>(GhostErrorCodes.InvalidOutcome,
@@ -103,7 +104,8 @@ namespace FunticoGamesSDK.GhostProviders
                 MatchId = matchId,
                 Outcome = outcome.ToString(),
                 FightHash = fightHash,
-                MatchData = string.IsNullOrEmpty(matchData) ? null : matchData
+                MatchData = string.IsNullOrEmpty(matchData) ? null : matchData,
+                Facts = QuestFactsCheck.ForResult(facts, "ghost report")
             };
 
             var signed = await PayloadSigning.Sign(_signer, PayloadKind.Ghost, matchId.ToString(), payload);
@@ -297,6 +299,9 @@ namespace FunticoGamesSDK.GhostProviders
 
             [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
             public string MatchData { get; set; }
+
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public List<QuestFact> Facts { get; set; }
         }
 
         #endregion

@@ -29,8 +29,8 @@ namespace FunticoGamesSDK
 
 		public UniTask<CompleteGoalAttemptResponse> CompleteGoalAttempt(GoalAttemptDto attempt, long contribution,
 			double? clientDurationSeconds = null, IDictionary<string, double> metrics = null, string fightHash = null,
-			string strikeData = null) =>
-			_communityGoalProvider.CompleteGoalAttempt(attempt, contribution, clientDurationSeconds, metrics, fightHash, strikeData);
+			string strikeData = null, IList<QuestFact> facts = null) =>
+			_communityGoalProvider.CompleteGoalAttempt(attempt, contribution, clientDurationSeconds, metrics, fightHash, strikeData, facts);
 
 		public UniTask<CommunityGoalStrikeDto> GetCommunityGoalStrike(Guid goalId, Guid strikeId) =>
 			_communityGoalProvider.GetCommunityGoalStrike(goalId, strikeId);
