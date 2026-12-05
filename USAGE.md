@@ -3138,7 +3138,8 @@ public UniTask<GhostPoolsResponse> GetGhostPools()
 - `HasRun` (bool) - `true` when the pool plays runs: start a run, fight until a limit is reached, the run finishes. `false`: fight any time, no run needed
 - `MaxWins` / `MaxLosses` / `MaxRounds` (int?) - Run limits (null = no limit of that kind)
 - `Attributes` (List\<GhostPoolAttribute\>) - The attributes that describe a ship when searching or uploading
-- `Rating` (int) - The player's rating in the current season (the starting rating if the player has not fought yet)
+- `Rating` (int) - The player's matchmaking rating in the current season (the starting rating if the player has not fought yet). It picks opponents; do not show it as the player's score
+- `Trophies` (int) - The player's trophies this season, what the leaderboard ranks by (0 before the first fight)
 - `Entry` (GhostEntry) - The entry each run costs in a paid pool; null for a free pool
 
 **GhostEntry Properties:**
@@ -3409,8 +3410,9 @@ public UniTask<GhostReportResponse> ReportGhostResult(Guid matchId, GhostOutcome
 **GhostReportResponse Properties:**
 - `MatchId` (Guid) - The reported match
 - `Outcome` (string) - `"Win"`, `"Loss"` or `"Draw"`; `GetOutcome()` returns the typed `GhostOutcome?`
-- `PlayerRatingBefore` / `PlayerRatingAfter` (int) - The player's rating change
-- `OpponentRatingBefore` / `OpponentRatingAfter` (int) - The opponent's rating change
+- `PlayerTrophiesBefore` / `PlayerTrophiesAfter` (int) - The player's trophies before and after the fight: show this change
+- `PlayerRatingBefore` / `PlayerRatingAfter` (int) - The player's matchmaking rating change
+- `OpponentRatingBefore` / `OpponentRatingAfter` (int) - The opponent's matchmaking rating change
 - `Run` (GhostRun) - The run after the fight (null in pools without runs). When a limit was reached, `Run.GetStatus()` is `GhostRunStatus.Finished` and `Run.Rewards` lists everything the run paid, each `Queued` (on its way; `Delayed` when asked to be sent later), `Delivered`, `Empty`, `Refused` or `Failed`
 - `CarryWon` (GhostCarry) - The opponent's carried reward when this fight counted as a win; null otherwise (the same on a repeated report)
 
@@ -3434,7 +3436,7 @@ public async void OnFightFinished(Guid matchId, bool won, bool draw, string figh
         return;
     }
 
-    ShowRatingChange(result.PlayerRatingBefore, result.PlayerRatingAfter);
+    ShowTrophyChange(result.PlayerTrophiesBefore, result.PlayerTrophiesAfter);
 
     if (result.Run != null && result.Run.GetStatus() == GhostRunStatus.Finished)
         ShowRunSummary(result.Run.Wins, result.Run.Losses, result.Run.Draws);
@@ -3461,8 +3463,10 @@ public UniTask<GhostReportSummaryResponse> GetGhostReportSummary(string pool)
 
 **GhostReportSummaryResponse Properties:**
 - `Pool` / `Partition` (string) - Pool key and current season
-- `Rating` (int) - The player's current rating
+- `Trophies` (int) - The player's trophies this season
+- `Rating` (int) - The player's current matchmaking rating (not for display)
 - `NewGhostWins` / `NewGhostLosses` / `NewGhostDraws` (int) - Fights the player's ghosts won, lost and drew **since the previous call**
+- `NewGhostTrophies` (int) - Trophies the player's ghosts earned (net) **since the previous call**
 - `GhostWins` / `GhostLosses` / `GhostDraws` (int) - Totals for this season
 
 **Description:**
@@ -3473,7 +3477,7 @@ Each call resets the `New*` counts, so call it when you are about to show them (
 GhostReportSummaryResponse summary = await FunticoSDK.Instance.GetGhostReportSummary("arena");
 if (summary != null && summary.NewGhostWins + summary.NewGhostLosses + summary.NewGhostDraws > 0)
 {
-    ShowPopup($"While you were away your ship won {summary.NewGhostWins} and lost {summary.NewGhostLosses} fights.");
+    ShowPopup($"While you were away your ship won {summary.NewGhostWins} and lost {summary.NewGhostLosses} fights (+{summary.NewGhostTrophies} trophies).");
 }
 ```
 
@@ -3502,7 +3506,8 @@ public UniTask<GhostHistoryResponse> GetGhostHistory(string pool, int page = 1, 
 - `Expired` (bool) - `true` when the match expired unreported
 - `OpponentName` / `OpponentAvatarUrl` (string) - Display data of the other side
 - `OpponentIsBot` (bool) - Whether the opponent was a bot
-- `RatingBefore` / `RatingAfter` (int) - The player's rating change from this fight
+- `TrophiesDelta` (int?) - Trophies this fight gave the player, as the attacker or as the ghost's owner; null for fights from before trophies
+- `RatingBefore` / `RatingAfter` (int) - The player's matchmaking rating change from this fight
 - `Partition` (string) - Season of the match
 - `CreatedAt` (DateTime) / `ClosedAt` (DateTime?) - UTC timestamps
 
@@ -3517,7 +3522,7 @@ if (history == null)
 foreach (GhostHistoryItem item in history.Items)
 {
     string side = item.GetRole() == GhostMatchRole.Defender ? "defended against" : "fought";
-    Debug.Log($"{side} {item.OpponentName}: {item.Outcome ?? "no result"} ({item.RatingBefore} -> {item.RatingAfter})");
+    Debug.Log($"{side} {item.OpponentName}: {item.Outcome ?? "no result"} ({item.TrophiesDelta:+#;-#;0} trophies)");
 }
 
 loadMoreButton.SetActive(history.HasMore);
@@ -3527,7 +3532,9 @@ loadMoreButton.SetActive(history.HasMore);
 
 ### `GetGhostLeaderboard`
 
-Gets the players of a pool's season ranked by rating, plus the player's own place. Only players who fought this season are ranked; a ship that was only uploaded does not count.
+Gets the players of a pool's season ranked by trophies, plus the player's own place. Only players who fought this season are ranked (at least `MinFights` fights of their own); a ship that was only uploaded does not count.
+
+Trophies start at 0 every season and never go below 0. A win gains more than a loss costs, beating a stronger player gains more, fights against bots count for less, and the player's ghost earns trophies when it wins while the player is away. So the more a player plays and wins, the higher they rank. The pool's rules set the exact numbers. The rating is separate: it is hidden and only picks opponents of similar strength.
 
 **Signature:**
 ```csharp
@@ -3540,12 +3547,13 @@ public UniTask<GhostLeaderboardResponse> GetGhostLeaderboard(string pool, int pa
 - `limit` - Entries per page, 1-100
 - `partition` - A past season such as `"s1"`; null for the current season
 
-**Returns:** `UniTask<GhostLeaderboardResponse>` - `Pool`, `Partition`, `Items` (List\<GhostLeaderboardEntry\>), `Me` (the player's own entry with its place even when it is not on this page; null until the player has fought this season), `Page`, `Limit`, `HasMore`, or null on failure
+**Returns:** `UniTask<GhostLeaderboardResponse>` - `Pool`, `Partition`, `Items` (List\<GhostLeaderboardEntry\>), `Me` (the player's own entry with its place even when it is not on this page; null until the player has fought this season; `Place` 0 while the player has fewer than `MinFights` fights), `MinFights` (int, own fights needed to be ranked), `Page`, `Limit`, `HasMore`, or null on failure
 
 **GhostLeaderboardEntry Properties:**
-- `Place` (int) - 1-based place: rating, then wins, high to low
+- `Place` (int) - 1-based place: trophies, then wins, high to low; 0 for a `Me` entry that is not ranked yet
 - `Name` / `AvatarUrl` (string) - Display data
-- `Rating` (int) - Rating in this season
+- `Trophies` (int) - Trophies in this season: show this one
+- `Rating` (int) - Matchmaking rating in this season (not for display)
 - `Wins` / `Losses` / `Draws` (int) - The player's own fights
 - `GhostWins` / `GhostLosses` / `GhostDraws` (int) - Fights against the player's ghosts, from the ghost's side
 - `IsMe` (bool) - Whether this entry is the current player
@@ -3557,10 +3565,10 @@ if (board == null)
     return;
 
 foreach (GhostLeaderboardEntry entry in board.Items)
-    AddRow(entry.Place, entry.Name, entry.Rating, entry.IsMe);
+    AddRow(entry.Place, entry.Name, entry.Trophies, entry.IsMe);
 
 if (board.Me != null && !board.Items.Exists(entry => entry.IsMe))
-    AddOwnRow(board.Me.Place, board.Me.Rating);
+    AddOwnRow(board.Me.Place, board.Me.Trophies); // Place 0: "play N more fights to be ranked"
 ```
 
 ---

@@ -102,7 +102,7 @@ namespace FunticoGamesSDK.GhostProviders
         UniTask<GhostHistoryResponse> GetGhostHistory(string pool, int page = 1, int limit = 20);
 
         /// <summary>
-        /// Fetches the players of the pool's season ranked by rating, plus the player's own place
+        /// Fetches the players of the pool's season ranked by trophies, plus the player's own place
         /// (<c>Me</c>). Only players who fought this season are ranked. Returns null on failure.
         /// </summary>
         /// <param name="pool">The pool key.</param>

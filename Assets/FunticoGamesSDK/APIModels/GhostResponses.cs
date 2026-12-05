@@ -35,8 +35,11 @@ namespace FunticoGamesSDK.APIModels
         /// <summary>The attributes that describe a ship when searching for an opponent or uploading.</summary>
         public List<GhostPoolAttribute> Attributes { get; set; } = new List<GhostPoolAttribute>();
 
-        /// <summary>The player's rating in the current season (the starting rating if the player has not fought yet).</summary>
+        /// <summary>The player's matchmaking rating in the current season (the starting rating if the player has not fought yet). Not for display: show <see cref="Trophies"/>.</summary>
         public int Rating { get; set; }
+
+        /// <summary>The player's trophies this season: what the leaderboard ranks by (0 before the first fight).</summary>
+        public int Trophies { get; set; }
 
         /// <summary>The entry each run costs in a paid pool; null for a free pool.</summary>
         public GhostEntry Entry { get; set; }
@@ -295,6 +298,10 @@ namespace FunticoGamesSDK.APIModels
         public int OpponentRatingBefore { get; set; }
         public int OpponentRatingAfter { get; set; }
 
+        /// <summary>The player's trophies before and after this fight (After - Before is what the fight gave).</summary>
+        public int PlayerTrophiesBefore { get; set; }
+        public int PlayerTrophiesAfter { get; set; }
+
         /// <summary>The run after the fight; null in pools without runs. When this fight ended the run, Run.Rewards lists what it paid.</summary>
         public GhostRun Run { get; set; }
 
@@ -311,13 +318,19 @@ namespace FunticoGamesSDK.APIModels
         public string Pool { get; set; }
         public string Partition { get; set; }
 
-        /// <summary>The player's current rating in this season.</summary>
+        /// <summary>The player's current matchmaking rating in this season; not for display.</summary>
         public int Rating { get; set; }
+
+        /// <summary>The player's trophies this season.</summary>
+        public int Trophies { get; set; }
 
         /// <summary>Fights the player's ghosts won, lost and drew since the previous GetGhostReportSummary call.</summary>
         public int NewGhostWins { get; set; }
         public int NewGhostLosses { get; set; }
         public int NewGhostDraws { get; set; }
+
+        /// <summary>Trophies the player's ghosts earned (net) since the previous GetGhostReportSummary call.</summary>
+        public int NewGhostTrophies { get; set; }
 
         /// <summary>Totals for this season.</summary>
         public int GhostWins { get; set; }
@@ -363,9 +376,12 @@ namespace FunticoGamesSDK.APIModels
         public string OpponentAvatarUrl { get; set; }
         public bool OpponentIsBot { get; set; }
 
-        /// <summary>The player's rating before and after this fight.</summary>
+        /// <summary>The player's matchmaking rating before and after this fight.</summary>
         public int RatingBefore { get; set; }
         public int RatingAfter { get; set; }
+
+        /// <summary>Trophies this fight gave the player (as attacker or as the ghost's owner); null for fights from before trophies.</summary>
+        public int? TrophiesDelta { get; set; }
 
         public string Partition { get; set; }
         public DateTime CreatedAt { get; set; }
@@ -378,15 +394,21 @@ namespace FunticoGamesSDK.APIModels
         public GhostOutcome? GetOutcome() => GhostWireEnums.Parse<GhostOutcome>(Outcome);
     }
 
-    /// <summary>Players of a pool's season ranked by rating, plus the player's own place.</summary>
+    /// <summary>Players of a pool's season ranked by trophies, plus the player's own place.</summary>
     public class GhostLeaderboardResponse
     {
         public string Pool { get; set; }
         public string Partition { get; set; }
         public List<GhostLeaderboardEntry> Items { get; set; } = new List<GhostLeaderboardEntry>();
 
-        /// <summary>The player's own row and place, wherever it is; null until the player has fought this season.</summary>
+        /// <summary>
+        /// The player's own row and place, wherever it is; null until the player has fought this season.
+        /// Place is 0 while the player has fewer own fights than <see cref="MinFights"/> (not ranked yet).
+        /// </summary>
         public GhostLeaderboardEntry Me { get; set; }
+
+        /// <summary>Own fights a player needs this season to be ranked.</summary>
+        public int MinFights { get; set; }
 
         public int Page { get; set; }
         public int Limit { get; set; }
@@ -395,11 +417,16 @@ namespace FunticoGamesSDK.APIModels
 
     public class GhostLeaderboardEntry
     {
-        /// <summary>1-based place: rating, then wins, high to low.</summary>
+        /// <summary>1-based place: trophies, then wins, high to low; 0 for a Me row that is not ranked yet.</summary>
         public int Place { get; set; }
 
         public string Name { get; set; }
         public string AvatarUrl { get; set; }
+
+        /// <summary>Season trophies: what the place is ranked by. Show this one.</summary>
+        public int Trophies { get; set; }
+
+        /// <summary>Matchmaking rating; not for display.</summary>
         public int Rating { get; set; }
 
         /// <summary>The player's own fights.</summary>
