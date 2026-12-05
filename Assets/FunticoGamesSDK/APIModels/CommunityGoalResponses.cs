@@ -438,6 +438,9 @@ namespace FunticoGamesSDK.APIModels
         /// <summary>1-based place.</summary>
         public int Place { get; set; }
 
+        /// <summary>The player's UserId: pass it to GetLoadouts to show what the player wears.</summary>
+        public int UserId { get; set; }
+
         public string Name { get; set; }
         public string AvatarUrl { get; set; }
         public long Score { get; set; }

@@ -420,6 +420,9 @@ namespace FunticoGamesSDK.APIModels
         /// <summary>1-based place: trophies, then wins, high to low; 0 for a Me row that is not ranked yet.</summary>
         public int Place { get; set; }
 
+        /// <summary>The player's UserId: pass it to GetLoadouts to show what the player wears.</summary>
+        public int UserId { get; set; }
+
         public string Name { get; set; }
         public string AvatarUrl { get; set; }
 

@@ -3551,6 +3551,7 @@ public UniTask<GhostLeaderboardResponse> GetGhostLeaderboard(string pool, int pa
 
 **GhostLeaderboardEntry Properties:**
 - `Place` (int) - 1-based place: trophies, then wins, high to low; 0 for a `Me` entry that is not ranked yet
+- `UserId` (int) - The player's UserId: pass the page's ids to [`GetLoadouts`](#getloadouts) to show what each player wears
 - `Name` / `AvatarUrl` (string) - Display data
 - `Trophies` (int) - Trophies in this season: show this one
 - `Rating` (int) - Matchmaking rating in this season (not for display)
@@ -3801,7 +3802,7 @@ The goal's contributors ranked by score.
 
 **Parameters:** `goalId`; `page` (from 1); `limit` (entries per page, 1-100)
 
-**Returns:** `CommunityGoalLeaderboardResponse` - `GoalId`, `Items`, `Me` (the player's own row wherever it is; null until the player contributes or when nobody is signed in), `Around` (up to two rows above and below the player, the player included), `Total`, `Page`, `Limit`, `HasMore`. Each `CommunityGoalLeaderboardEntryDto` has `Place`, `Name`, `AvatarUrl`, `Score`, `Contributed`, `Best` (best strike), `BestStrikeId` (Guid?, that strike for `GetCommunityGoalStrike`; null when there is none to show), `Attempts` and `IsMe`.
+**Returns:** `CommunityGoalLeaderboardResponse` - `GoalId`, `Items`, `Me` (the player's own row wherever it is; null until the player contributes or when nobody is signed in), `Around` (up to two rows above and below the player, the player included), `Total`, `Page`, `Limit`, `HasMore`. Each `CommunityGoalLeaderboardEntryDto` has `Place`, `UserId` (int, the player's UserId for [`GetLoadouts`](#getloadouts)), `Name`, `AvatarUrl`, `Score`, `Contributed`, `Best` (best strike), `BestStrikeId` (Guid?, that strike for `GetCommunityGoalStrike`; null when there is none to show), `Attempts` and `IsMe`.
 
 ### `GetCommunityGoalHistory`
 
@@ -3992,7 +3993,7 @@ Turn your cosmetics screens on only when `GetLoadout` succeeds: `LoadoutDisabled
 
 ### `GetLoadouts`
 
-What other players wear, by `UserId` (as the Hall of Fame and leaderboards show them), at most 100 per call. Works before sign-in. `LoadoutPlayersResponse.Players` lists each player's `UserId`, `Worn` (platform item id by slot key) and `WornCodes` (cosmetic code by slot key: only codes the player owns and that are enabled). Slots with nothing worn are left out.
+What other players wear, by `UserId` (as the Hall of Fame, the ghost leaderboard and the Community Goal leaderboard show them), at most 100 per call. Works before sign-in. `LoadoutPlayersResponse.Players` lists each player's `UserId`, `Worn` (platform item id by slot key) and `WornCodes` (cosmetic code by slot key: only codes the player owns and that are enabled). Slots with nothing worn are left out.
 
 Worn cosmetics in a ghost snapshot (`UploadGhostSnapshot`, `FindGhostOpponent`): put them in the snapshot's top-level `"cosmetics"` object (`{"paint":"paint_pathfinder"}`). The server replaces that object with what the uploader really owns and wears (and removes it when nothing is worn), so opponents never see looks a player has not earned. Keep it out of any checksum of the snapshot.
 
