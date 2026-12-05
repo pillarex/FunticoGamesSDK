@@ -110,12 +110,22 @@ namespace FunticoGamesSDK.APIModels
     /// <summary>A reward as the game's quests describe it, for display.</summary>
     public class QuestRewardDto
     {
-        /// <summary>Your own label of the kind of reward, if the quest sets one.</summary>
+        /// <summary>Your own label of the kind of reward, if the quest sets one; "cosmetic" for a game-owned cosmetic.</summary>
         public string Type { get; set; }
 
         public double Amount { get; set; }
         public long? ItemId { get; set; }
         public string Name { get; set; }
+
+        /// <summary>Type "cosmetic": the cosmetic code the reward grants; null for other rewards.</summary>
+        public string Code { get; set; }
+
+        /// <summary>
+        /// Cosmetic rewards only. In <see cref="QuestStateDto.Rewards"/>: the player owns the code now. In
+        /// <see cref="QuestsResponse.NewGrants"/>: the player already owned it before this completion (a repeating
+        /// quest paying it again), so there is nothing new to show.
+        /// </summary>
+        public bool AlreadyOwned { get; set; }
     }
 
     /// <summary>A completion the player has not been shown yet. Show it (a toast), then pass its Id to AckQuests.</summary>
@@ -157,10 +167,56 @@ namespace FunticoGamesSDK.APIModels
         public List<string> Completed { get; set; }
     }
 
-    /// <summary>The player's slots: what is worn and which items of each slot the player owns.</summary>
+    /// <summary>The player's slots: what is worn and which items and cosmetics of each slot the player owns.</summary>
     public class LoadoutResponse
     {
         public List<LoadoutSlotDto> Slots { get; set; }
+
+        /// <summary>Every game-owned cosmetic the player owns, with where it came from.</summary>
+        public List<OwnedCosmeticDto> Cosmetics { get; set; }
+    }
+
+    /// <summary>A game-owned cosmetic the player owns.</summary>
+    public class OwnedCosmeticDto
+    {
+        public string Code { get; set; }
+        public string Slot { get; set; }
+
+        /// <summary>One of <see cref="CosmeticSources"/>.</summary>
+        public string Source { get; set; }
+
+        /// <summary>Source "quest": the id of the quest that granted it; null otherwise.</summary>
+        public string SourceRef { get; set; }
+
+        public DateTime GrantedAt { get; set; }
+    }
+
+    /// <summary>Values of <see cref="OwnedCosmeticDto.Source"/>.</summary>
+    public static class CosmeticSources
+    {
+        public const string Quest = "quest";
+        public const string RewardTable = "reward_table";
+        public const string Admin = "admin";
+        public const string Migration = "migration";
+    }
+
+    /// <summary>Response of GetCosmeticCatalog: the game's enabled cosmetics.</summary>
+    public class CosmeticCatalogResponse
+    {
+        public List<CosmeticCatalogEntryDto> Cosmetics { get; set; }
+    }
+
+    public class CosmeticCatalogEntryDto
+    {
+        public string Code { get; set; }
+
+        /// <summary>The loadout slot the cosmetic is worn in.</summary>
+        public string Slot { get; set; }
+
+        public string Name { get; set; }
+
+        /// <summary>Common, Rare, Epic or Legendary (display only).</summary>
+        public string Rarity { get; set; }
     }
 
     public class LoadoutSlotDto
@@ -172,6 +228,12 @@ namespace FunticoGamesSDK.APIModels
 
         /// <summary>The items of this slot the player owns.</summary>
         public List<long> Owned { get; set; }
+
+        /// <summary>The game-owned cosmetic worn in the slot; null when none is.</summary>
+        public string Code { get; set; }
+
+        /// <summary>The cosmetic codes of this slot the player owns and can wear.</summary>
+        public List<string> OwnedCodes { get; set; }
     }
 
     public class LoadoutPlayersResponse
@@ -185,6 +247,9 @@ namespace FunticoGamesSDK.APIModels
 
         /// <summary>Worn item by slot key; slots with nothing worn are left out.</summary>
         public Dictionary<string, long> Worn { get; set; }
+
+        /// <summary>Worn cosmetic code by slot key (owned and enabled only); slots without one are left out.</summary>
+        public Dictionary<string, string> WornCodes { get; set; }
     }
 
     /// <summary>Values of <see cref="QuestBoardDto.Kind"/>.</summary>
@@ -262,14 +327,17 @@ namespace FunticoGamesSDK.APIModels
         /// <summary>SetLoadout: the game has no slot with this key.</summary>
         public const string SlotNotFound = "SlotNotFound";
 
-        /// <summary>SetLoadout: the item does not go into this slot.</summary>
+        /// <summary>SetLoadout: the item or cosmetic does not go into this slot (or the cosmetic is unknown or disabled).</summary>
         public const string ItemNotAllowed = "ItemNotAllowed";
 
-        /// <summary>SetLoadout: the player does not own the item.</summary>
+        /// <summary>SetLoadout: the player does not own the item or cosmetic.</summary>
         public const string ItemNotOwned = "ItemNotOwned";
 
-        /// <summary>The game has no loadout slots.</summary>
+        /// <summary>The game has no loadout slots (GetCosmeticCatalog: no cosmetics).</summary>
         public const string LoadoutDisabled = "LoadoutDisabled";
+
+        /// <summary>SetLoadout: a malformed cosmetic code.</summary>
+        public const string InvalidRequest = "InvalidRequest";
 
         /// <summary>SetLoadout: the player's items could not be read just now. Try again.</summary>
         public const string InventoryUnavailable = "InventoryUnavailable";
@@ -277,7 +345,7 @@ namespace FunticoGamesSDK.APIModels
         /// <summary>GetLoadouts: more than 100 players in one call.</summary>
         public const string TooManyPlayers = "TooManyPlayers";
 
-        /// <summary>Another update of the same player is running. Try again.</summary>
+        /// <summary>Another update of the same player is running, or (SetLoadout) more than 10 changes a minute. Try again.</summary>
         public const string Busy = "Busy";
 
         /// <summary>Set by the SDK: no player is signed in. Quests are for signed-in players.</summary>

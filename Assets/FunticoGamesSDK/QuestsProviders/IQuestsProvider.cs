@@ -13,7 +13,8 @@ namespace FunticoGamesSDK.QuestsProviders
     /// result), completes quests and pays their rewards, at once or when the player claims a manual one.
     /// Quests need a signed-in player.
     /// <para>
-    /// Loadout is what a player wears: one owned item per slot of the config (a paint, a banner).
+    /// Loadout is what a player wears: per slot of the config (a paint, a banner), one owned platform item or
+    /// one owned game-owned cosmetic (a code of the game's cosmetic catalog, granted only by the server).
     /// </para>
     /// Every method calls the server (nothing is cached), returns null on failure and leaves the reason in
     /// <see cref="GetLastQuestError"/>. No IErrorHandler popup is shown.
@@ -58,21 +59,39 @@ namespace FunticoGamesSDK.QuestsProviders
         UniTask<QuestFactsResponse> ReportQuestFacts(IList<QuestFact> facts, Guid? reportId = null);
 
         /// <summary>
-        /// The player's slots: what is worn and which items of each slot the player owns. An item the player
-        /// no longer owns is taken off. Fails with LoadoutDisabled, GuestNotAllowed.
+        /// The player's slots: what is worn, which items and cosmetic codes of each slot the player owns, and
+        /// every owned cosmetic with its source. Something the player no longer owns is taken off.
+        /// Fails with LoadoutDisabled, GuestNotAllowed.
         /// </summary>
         UniTask<LoadoutResponse> GetLoadout();
 
         /// <summary>
-        /// Wears an owned item in a slot, or takes the slot off with <paramref name="itemId"/> null. Returns
-        /// the whole loadout. Fails with SlotNotFound, ItemNotAllowed, ItemNotOwned, InventoryUnavailable,
-        /// LoadoutDisabled, GuestNotAllowed.
+        /// Wears an owned platform item in a slot, or takes the slot off with <paramref name="itemId"/> null.
+        /// Returns the whole loadout. Fails with SlotNotFound, ItemNotAllowed, ItemNotOwned, InventoryUnavailable,
+        /// Busy, LoadoutDisabled, GuestNotAllowed.
         /// </summary>
         UniTask<LoadoutResponse> SetLoadout(string slot, long? itemId);
 
         /// <summary>
-        /// What other players wear, by UserId (as the Hall of Fame and leaderboards show them), at most 100
-        /// per call. Works before sign-in. Fails with TooManyPlayers, LoadoutDisabled.
+        /// Wears an owned cosmetic (a code of the game's catalog) in its slot, or takes the slot off with
+        /// <paramref name="code"/> null (or use <see cref="ClearLoadout"/>). Returns the whole loadout.
+        /// Fails with SlotNotFound, ItemNotAllowed (a code of another slot, unknown or disabled), ItemNotOwned,
+        /// InvalidRequest, Busy (more than 10 changes a minute), LoadoutDisabled, GuestNotAllowed.
+        /// </summary>
+        UniTask<LoadoutResponse> SetLoadout(string slot, string code);
+
+        /// <summary>Takes the slot off, whatever is worn there. Returns the whole loadout. Fails like SetLoadout.</summary>
+        UniTask<LoadoutResponse> ClearLoadout(string slot);
+
+        /// <summary>
+        /// The game's enabled cosmetics (code, slot, name, rarity), e.g. to hide a tile the server has disabled.
+        /// Works before sign-in. Fails with LoadoutDisabled when the game has no cosmetics.
+        /// </summary>
+        UniTask<CosmeticCatalogResponse> GetCosmeticCatalog();
+
+        /// <summary>
+        /// What other players wear (items in Worn, cosmetic codes in WornCodes), by UserId (as the Hall of Fame
+        /// and leaderboards show them), at most 100 per call. Works before sign-in. Fails with TooManyPlayers, LoadoutDisabled.
         /// </summary>
         UniTask<LoadoutPlayersResponse> GetLoadouts(IList<int> userIds);
 

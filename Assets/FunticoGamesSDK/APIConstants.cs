@@ -156,6 +156,7 @@ namespace FunticoGamesSDK
         public static string Get_Loadout => API + "/Loadout";
         public static string Put_Loadout => API + "/Loadout";
         public static string Post_Loadout_Players => API + "/Loadout/players";
+        public static string Get_Cosmetics_Catalog => API + "/Cosmetics/catalog";
 
         #endregion
 

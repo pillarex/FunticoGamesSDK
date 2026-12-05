@@ -29,6 +29,12 @@ namespace FunticoGamesSDK
 
 		public UniTask<LoadoutResponse> SetLoadout(string slot, long? itemId) => _questsProvider.SetLoadout(slot, itemId);
 
+		public UniTask<LoadoutResponse> SetLoadout(string slot, string code) => _questsProvider.SetLoadout(slot, code);
+
+		public UniTask<LoadoutResponse> ClearLoadout(string slot) => _questsProvider.ClearLoadout(slot);
+
+		public UniTask<CosmeticCatalogResponse> GetCosmeticCatalog() => _questsProvider.GetCosmeticCatalog();
+
 		public UniTask<LoadoutPlayersResponse> GetLoadouts(IList<int> userIds) => _questsProvider.GetLoadouts(userIds);
 
 		public QuestErrorResponse GetLastQuestError() => _questsProvider.GetLastQuestError();

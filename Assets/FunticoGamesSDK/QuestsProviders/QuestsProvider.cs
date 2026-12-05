@@ -106,15 +106,33 @@ namespace FunticoGamesSDK.QuestsProviders
             return Normalize(await Get<LoadoutResponse>(APIConstants.Get_Loadout, "loadout get"));
         }
 
-        public async UniTask<LoadoutResponse> SetLoadout(string slot, long? itemId)
+        public UniTask<LoadoutResponse> SetLoadout(string slot, long? itemId) =>
+            Put(new LoadoutSetRequest { Slot = slot, ItemId = itemId });
+
+        public UniTask<LoadoutResponse> SetLoadout(string slot, string code) =>
+            Put(new LoadoutSetRequest { Slot = slot, Code = string.IsNullOrEmpty(code) ? null : code });
+
+        public UniTask<LoadoutResponse> ClearLoadout(string slot) => Put(new LoadoutSetRequest { Slot = slot });
+
+        public async UniTask<CosmeticCatalogResponse> GetCosmeticCatalog()
+        {
+            var response = await Get<CosmeticCatalogResponse>(APIConstants.Get_Cosmetics_Catalog, "cosmetic catalog");
+            if (response == null)
+                return null;
+
+            response.Cosmetics ??= new List<CosmeticCatalogEntryDto>();
+            response.Cosmetics.RemoveAll(cosmetic => cosmetic == null);
+            return response;
+        }
+
+        private async UniTask<LoadoutResponse> Put(LoadoutSetRequest body)
         {
             if (!SignedIn("loadout set"))
                 return null;
 
-            if (string.IsNullOrEmpty(slot))
+            if (string.IsNullOrEmpty(body.Slot))
                 return Fail<LoadoutResponse>(QuestErrorCodes.SlotNotFound, "The slot is empty.", "loadout set");
 
-            var body = new LoadoutSetRequest { Slot = slot, ItemId = itemId };
             QuestErrorResponse error = null;
             (bool success, LoadoutResponse response) = await HTTPClient.Put<LoadoutResponse>(APIConstants.Put_Loadout, body,
                 www => error = ReadError(www));
@@ -131,7 +149,10 @@ namespace FunticoGamesSDK.QuestsProviders
             response.Players ??= new List<PlayerLoadoutDto>();
             response.Players.RemoveAll(player => player == null);
             foreach (var player in response.Players)
+            {
                 player.Worn ??= new Dictionary<string, long>();
+                player.WornCodes ??= new Dictionary<string, string>();
+            }
             return response;
         }
 
@@ -285,7 +306,12 @@ namespace FunticoGamesSDK.QuestsProviders
             response.Slots ??= new List<LoadoutSlotDto>();
             response.Slots.RemoveAll(slot => slot == null);
             foreach (var slot in response.Slots)
+            {
                 slot.Owned ??= new List<long>();
+                slot.OwnedCodes ??= new List<string>();
+            }
+            response.Cosmetics ??= new List<OwnedCosmeticDto>();
+            response.Cosmetics.RemoveAll(cosmetic => cosmetic == null);
             return response;
         }
 
@@ -325,8 +351,12 @@ namespace FunticoGamesSDK.QuestsProviders
         {
             public string Slot { get; set; }
 
-            /// <summary>Sent as null to take the slot off.</summary>
+            /// <summary>Sent as null (with Code null) to take the slot off.</summary>
             public long? ItemId { get; set; }
+
+            /// <summary>A cosmetic code; left out when not set, so an item request stays as before.</summary>
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public string Code { get; set; }
         }
 
         private class LoadoutPlayersRequest
