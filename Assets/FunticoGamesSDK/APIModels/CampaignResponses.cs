@@ -61,7 +61,15 @@ namespace FunticoGamesSDK.APIModels
         public long? ItemId { get; set; }
         public int RequiredStars { get; set; }
         public string Name { get; set; }
+
+        /// <summary>The whole item's picture, also for shards: draw <see cref="AssetsProvider.ShardBadge"/> over it when IsShard.</summary>
         public string ImageUrl { get; set; }
+
+        /// <summary>True when the reward is shards of the item (ItemId), not the item itself. 100 shards make one item.</summary>
+        public bool IsShard { get; set; }
+
+        /// <summary>How many the player gets, for display (for example 10 shards). Null means Amount.</summary>
+        public int? Quantity { get; set; }
     }
 
     public class StartLevelResponse

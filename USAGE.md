@@ -1651,6 +1651,8 @@ Retrieves the prize breakdown for a tournament showing what each place receives.
 - `ImageUrl` (string) - Prize image URL
 - `Amount` (int) - Prize amount
 - `ValueUsd` (int?) - Prize value in USD (JSON field `Value_usd`)
+- `PrizeType` (string) - What the prize pays: `item`, `shard`, `lootpack`, `xp`, ... (null when unknown)
+- `IsShard` (bool) - `true` when the prize pays `Amount` shards of the item, not whole copies; draw `ShardBadge.Sprite` over the item's picture, as for campaign shard rewards
 
 **Usage:**
 ```csharp
@@ -2489,6 +2491,27 @@ public UniTask<CampaignLevelsResponse> GetCampaignLevels(bool useCache = true)
 - `Rewards` (List\<CampaignReward\>) - Rewards with their `RequiredStars` thresholds
 - `CompletedAt` (DateTime?) - When the level was first completed (or null)
 
+**CampaignReward Properties:**
+- `Type` (string) - What kind of reward this is, as the backend names it
+- `Amount` (double) - How many/how much is granted
+- `ItemId` (long?) - The platform item granted, when the reward is an item
+- `RequiredStars` (int) - Minimum stars the completing run must earn for this reward
+- `Name` (string) - Display name, when configured
+- `ImageUrl` (string) - Artwork URL, when configured. For shards it is the whole item's picture, as on funtico.com
+- `IsShard` (bool) - `true` when the reward is shards of the item (`ItemId`), not the item itself. 100 shards make one item
+- `Quantity` (int?) - How many the player gets, for display (for example `10` for 10 shards). `null` means `Amount`
+
+**Shard rewards:** draw `ShardBadge.Sprite` (namespace `FunticoGamesSDK.AssetsProvider`, the Funtico shard badge) in a corner of the reward's picture and show the count as `x{Quantity ?? Amount}`:
+
+```csharp
+using FunticoGamesSDK.AssetsProvider;
+
+var count = reward.Quantity ?? (int)reward.Amount;
+shardBadgeImage.gameObject.SetActive(reward.IsShard);
+if (reward.IsShard) shardBadgeImage.sprite = ShardBadge.Sprite;
+countText.text = count > 1 ? $"x{count}" : "";
+```
+
 **Usage (level select rendering):**
 ```csharp
 CampaignLevelsResponse campaign = await FunticoSDK.Instance.GetCampaignLevels();
@@ -2769,8 +2792,9 @@ public UniTask<InventoryResponse> GetInventory(bool includeOtherItems = false)
 - `ItemId` (long) - Platform catalog id of the item (the same id prizes and entry fees use)
 - `GameItemId` (string) - Your studio's own key for the item, as set in the item catalog (or null)
 - `Name` / `Description` / `ImageUrl` (string) - Display data
-- `Count` (int) - Number of copies the player holds
-- `UserItemIds` (List\<long\>) - Ids of the individual copies
+- `Count` (int) - Number of copies the player holds; for a shard entry, the number of shards
+- `UserItemIds` (List\<long\>) - Ids of the individual copies (or shards)
+- `IsShard` (bool) - `true` when the entry is shards of the item, not whole copies (100 shards make one copy); shards come as their own entry after the whole copies of the same item. Draw `ShardBadge.Sprite` over `ImageUrl`, as for campaign shard rewards
 - `IsConsumable` / `IsInfinity` / `IsSellable` (bool) - Item flags from the catalog
 - `IsGameItem` (bool) - `true` when the item belongs to this game (always `true` unless `includeOtherItems` is set)
 - `Rarity` (string) - Rarity name, e.g. `"Rare"` (or null)

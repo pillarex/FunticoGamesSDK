@@ -23,11 +23,18 @@ namespace FunticoGamesSDK.APIModels
         public string Description { get; set; }
         public string ImageUrl { get; set; }
 
-        /// <summary>Number of copies the player holds.</summary>
+        /// <summary>Number of copies the player holds; for a shard entry, the number of shards.</summary>
         public int Count { get; set; }
 
-        /// <summary>Ids of the individual copies the player holds.</summary>
+        /// <summary>Ids of the individual copies (or shards) the player holds.</summary>
         public List<long> UserItemIds { get; set; } = new List<long>();
+
+        /// <summary>
+        /// True when this entry is shards of the item, not whole copies (100 shards make one copy).
+        /// Shards come as their own entry after the whole copies of the same item. ImageUrl is the
+        /// whole item's picture: draw ShardBadge.Sprite over it.
+        /// </summary>
+        public bool IsShard { get; set; }
 
         public bool IsConsumable { get; set; }
         public bool IsInfinity { get; set; }

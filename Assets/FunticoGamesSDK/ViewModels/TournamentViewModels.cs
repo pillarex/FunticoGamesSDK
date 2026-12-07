@@ -103,6 +103,15 @@ namespace FunticoGamesSDK.ViewModels
         public string ImageUrl { get; set; }
         public int Amount { get; set; }
         [JsonProperty("Value_usd")] public int? ValueUsd { get; set; }
+
+        /// <summary>What the prize pays (item, shard, lootpack, xp, ...); null when unknown.</summary>
+        public string PrizeType { get; set; }
+
+        /// <summary>
+        /// True when the prize pays Amount shards of the item, not whole copies. ImageUrl is the whole
+        /// item's picture: draw ShardBadge.Sprite over it.
+        /// </summary>
+        public bool IsShard { get; set; }
     }
 
     // ── Result (matches RaceResultResponse) ──────────────────────────────────
