@@ -147,6 +147,15 @@ namespace FunticoGamesSDK
 
         #endregion
 
+        #region Purchases
+
+        public static string Get_Purchases_Products => API + "/Purchases/products";
+        public static string Post_Purchases_Buy => API + "/Purchases/buy";
+        public static string Get_Purchases_History => API + "/Purchases/history";
+        public static string Get_Purchase => API + "/Purchases";
+
+        #endregion
+
         #region Quests
 
         public static string Get_Quests => API + "/Quests";
