@@ -43,5 +43,13 @@ namespace FunticoGamesSDK
 		public Dictionary<string, int> GetCurrentSessionCollected_Client() => _clientSessionManager.GetCurrentSessionCollected_Client();
 
 		public void ClearSessionCollected_Client() => _clientSessionManager.ClearSessionCollected_Client();
+
+		public void RecordStat_Client(string key, long amount = 1) => _clientSessionManager.RecordStat_Client(key, amount);
+
+		public void SetStat_Client(string key, long value) => _clientSessionManager.SetStat_Client(key, value);
+
+		public Dictionary<string, long> GetCurrentSessionStats_Client() => _clientSessionManager.GetCurrentSessionStats_Client();
+
+		public void ClearSessionStats_Client() => _clientSessionManager.ClearSessionStats_Client();
 	}
 }

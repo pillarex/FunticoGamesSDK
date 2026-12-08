@@ -42,11 +42,15 @@ namespace FunticoGamesSDK.TournamentsProviders
         public async UniTask<bool> ResultTournament_Client(Guid tournamentId, string saveScoreId, int? score, bool isSuccess, string customData = null)
         {
             var collected = _clientSessionManager.GetCurrentSessionCollected_Client();
-            var success = await SendTournamentResultClient(tournamentId, saveScoreId, score, isSuccess, customData, collected);
+            var stats = _clientSessionManager.GetCurrentSessionStats_Client();
+            var success = await SendTournamentResultClient(tournamentId, saveScoreId, score, isSuccess, customData, collected, stats);
 
             // Unlike the room call this does not close the session, so nothing else resets the counts.
             if (success)
+            {
                 _clientSessionManager.ClearSessionCollected_Client();
+                _clientSessionManager.ClearSessionStats_Client();
+            }
 
             return success;
         }

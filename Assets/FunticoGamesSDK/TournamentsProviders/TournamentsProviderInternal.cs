@@ -114,7 +114,8 @@ namespace FunticoGamesSDK.TournamentsProviders
             return response;
         }
 
-        protected async UniTask<bool> SendTournamentResultClient(Guid tournamentId, string saveScoreId, int? score, bool isSuccess, string customData, Dictionary<string, int> collected)
+        protected async UniTask<bool> SendTournamentResultClient(Guid tournamentId, string saveScoreId, int? score, bool isSuccess, string customData, Dictionary<string, int> collected,
+            Dictionary<string, long> stats = null)
         {
             var payload = new TournamentSaveScorePayload
             {
@@ -122,6 +123,7 @@ namespace FunticoGamesSDK.TournamentsProviders
                 IsSuccess = isSuccess,
                 CustomData = customData,
                 Collected = collected != null && collected.Count > 0 ? collected : null,
+                Stats = stats != null && stats.Count > 0 ? stats : null,
             };
 
             var signed = await PayloadSigning.Sign(Signer, PayloadKind.Tournament, saveScoreId, payload);

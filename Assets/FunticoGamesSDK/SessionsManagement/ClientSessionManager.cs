@@ -17,6 +17,7 @@ namespace FunticoGamesSDK.SessionsManagement
 		private readonly IUserDataService _userDataService;
 		private List<string> _sessionLogs = new List<string>();
 		private readonly Dictionary<string, int> _collected = new Dictionary<string, int>();
+		private readonly Dictionary<string, long> _stats = new Dictionary<string, long>();
 		private SavedSessionResponse _currentSessionData;
 		private readonly IPayloadSigner _signer;
 
@@ -63,6 +64,7 @@ namespace FunticoGamesSDK.SessionsManagement
 		{
 			// Counts left by a run whose result never went through must not ride on this one.
 			_collected.Clear();
+			_stats.Clear();
 
 			var encryptedData = await EncryptCurrentSessionData(json);
 			if (encryptedData == null)
@@ -104,6 +106,7 @@ namespace FunticoGamesSDK.SessionsManagement
 		{
 			_sessionLogs.Clear();
 			_collected.Clear();
+			_stats.Clear();
 			_currentSessionData = null;
 		}
 
@@ -128,6 +131,33 @@ namespace FunticoGamesSDK.SessionsManagement
 		public Dictionary<string, int> GetCurrentSessionCollected_Client() => new Dictionary<string, int>(_collected);
 
 		public void ClearSessionCollected_Client() => _collected.Clear();
+
+		public void RecordStat_Client(string key, long amount = 1)
+		{
+			if (string.IsNullOrEmpty(key) || amount <= 0)
+			{
+				Logger.LogError($"RecordStat_Client ignored an invalid call: key \"{key}\", amount {amount}.");
+				return;
+			}
+
+			_stats.TryGetValue(key, out var current);
+			_stats[key] = current + amount;
+		}
+
+		public void SetStat_Client(string key, long value)
+		{
+			if (string.IsNullOrEmpty(key) || value < 0)
+			{
+				Logger.LogError($"SetStat_Client ignored an invalid call: key \"{key}\", value {value}.");
+				return;
+			}
+
+			_stats[key] = value;
+		}
+
+		public Dictionary<string, long> GetCurrentSessionStats_Client() => new Dictionary<string, long>(_stats);
+
+		public void ClearSessionStats_Client() => _stats.Clear();
 
 		private string CurrentUserId() =>
 			_userDataService.GetCachedUserData().UserId.ToString(CultureInfo.InvariantCulture);

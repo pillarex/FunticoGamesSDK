@@ -144,6 +144,30 @@ namespace FunticoGamesSDK.APIModels
         /// their final place matches, and only that one.
         /// </summary>
         public List<CommunityGoalBracketDto> Rewards { get; set; } = new List<CommunityGoalBracketDto>();
+
+        /// <summary>
+        /// Reward points inside the goal, ascending by At. Each pays once, when CurrentValue first reaches At, to the
+        /// players ranked at that moment (first matching bracket only). Empty when the goal has none.
+        /// </summary>
+        public List<CommunityGoalCheckpointDto> Checkpoints { get; set; } = new List<CommunityGoalCheckpointDto>();
+    }
+
+    /// <summary>One checkpoint of a goal and the brackets it pays.</summary>
+    public class CommunityGoalCheckpointDto
+    {
+        /// <summary>The goal value that reaches it.</summary>
+        public long At { get; set; }
+
+        /// <summary>The label set for it ("250K"); may be null.</summary>
+        public string Label { get; set; }
+
+        /// <summary>CurrentValue has reached At: the checkpoint is paid, or being paid.</summary>
+        public bool Reached { get; set; }
+
+        /// <summary>How much is still missing; 0 once reached.</summary>
+        public long Left { get; set; }
+
+        public List<CommunityGoalBracketDto> Rewards { get; set; } = new List<CommunityGoalBracketDto>();
     }
 
     /// <summary>Who landed the hit that reached a goal's target.</summary>

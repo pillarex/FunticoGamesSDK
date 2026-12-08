@@ -156,13 +156,15 @@ namespace FunticoGamesSDK.RoomsProviders
 		{
 			var events = _clientSessionManager.GetCurrentSessionEvents_Client();
 			var collected = _clientSessionManager.GetCurrentSessionCollected_Client();
+			var stats = _clientSessionManager.GetCurrentSessionStats_Client();
 			var userData = UserDataService.GetCachedUserData();
 			var gameData = new RoomSaveScoreRequest()
 			{
 				GameEvents = events,
 				Score = score,
 				UserId = userData.UserId,
-				Collected = collected.Count > 0 ? collected : null
+				Collected = collected.Count > 0 ? collected : null,
+				Stats = stats.Count > 0 ? stats : null
 			};
 			
 			// A result the signer refused is not sent and fails like a network error below.
@@ -187,8 +189,12 @@ namespace FunticoGamesSDK.RoomsProviders
 
 			// Closing clears the counts; a failed submit keeps them so that a retry still sends them.
 			if (!success)
+			{
 				foreach (var pair in collected)
 					_clientSessionManager.RecordCollected_Client(pair.Key, pair.Value);
+				foreach (var pair in stats)
+					_clientSessionManager.SetStat_Client(pair.Key, pair.Value);
+			}
 
 			return success;
 		}

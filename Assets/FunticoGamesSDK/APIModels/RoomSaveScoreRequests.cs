@@ -14,6 +14,10 @@ namespace FunticoGamesSDK.APIModels
 
 		[JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
 		public Dictionary<string, int> Collected { get; set; }
+
+		/// <summary>The run's stats by the game's own keys (RecordStat_Client); a community goal fed by runs counts one of them.</summary>
+		[JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+		public Dictionary<string, long> Stats { get; set; }
 	}
 
 	public class RoomSaveScoreRequestEncrypted
