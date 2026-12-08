@@ -215,8 +215,14 @@ namespace FunticoGamesSDK.APIModels
         /// </summary>
         public string Code { get; set; }
 
+        /// <summary>The whole item's picture, also for shards: draw <see cref="AssetsProvider.ShardBadge"/> over it when IsShard.</summary>
         public string ImageUrl { get; set; }
+
+        /// <summary>How many to show (shards when IsShard); may be null.</summary>
         public int? Amount { get; set; }
+
+        /// <summary>True when the entry is shards of the item, not whole copies. False on older servers.</summary>
+        public bool IsShard { get; set; }
     }
 
     public class CommunityGoalMeDto
