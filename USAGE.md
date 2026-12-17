@@ -39,9 +39,9 @@ public async UniTask Initialize(
 
 **Parameters:**
 - `env` - Environment to use (`Environment.STAGING` for development, `Environment.PROD` for production)
-- `privateGameKey` - Private game key obtained from Funtico developer dashboard
-- `publicGameKey` - Public game key obtained from Funtico developer dashboard
-- `userToken` - User authentication token from Funtico platform
+- `privateGameKey` - Your game's Private game key: Developer Portal → your game → Keys & access
+- `publicGameKey` - Your game's Public game key: Developer Portal → your game → Keys & access
+- `userToken` - The player token (the user authentication token from the Funtico platform). In a WebGL build, Funtico opens your page with `?token=<player token>` added to the address; read it from the URL (see "How Funtico opens your game" in the Developer Portal, SDKs & docs). In the Unity Editor or a local build nothing adds it: open your game's **Connect** page in the Developer Portal, press **Copy a player token** (the same button is in the ⋯ menu of the game card on **Games**), and pass that value. The Developer Portal's snippet calls this same value the player token.
 - `errorHandler` - Implementation of `IErrorHandler` interface for handling SDK errors
 
 **Returns:** `UniTask` - Completes when initialization is finished
@@ -370,7 +370,7 @@ public UniTask<List<VoucherData>> GetVouchers(bool useCache = true)
 **Returns:** `UniTask<List<VoucherData>>` - List of user vouchers
 
 **Description:**
-Retrieves all vouchers owned by the user. Vouchers allow free entry to tournament rooms of specific tiers.
+Retrieves all vouchers owned by the user. Vouchers allow free entry to rooms of specific tiers.
 
 **VoucherData Properties:**
 - `ItemId` (int) - Voucher item identifier
@@ -530,9 +530,11 @@ else
 
 ## Rooms & Tournament Methods
 
+**Who creates the rooms.** Rooms are set up in the Developer Portal, on your game's **Rooms & events** page: standard rooms are created for your game, and your studio adds artwork and can add its own events. Your game lists and joins them with the methods below.
+
 ### `GetTiers`
 
-Gets all available tournament tiers.
+Gets all available room tiers.
 
 **Signature:**
 ```csharp
@@ -542,7 +544,7 @@ public UniTask<List<TierViewModel>> GetTiers()
 **Returns:** `UniTask<List<TierViewModel>>` - List of available tiers
 
 **Description:**
-Retrieves all tournament tiers (Contender, Challenger, Champion) with their details and images.
+Retrieves all room tiers (Contender, Challenger, Champion) with their details and images.
 
 **TierViewModel Properties:**
 - `TierName` (string) - Display name of tier
@@ -572,7 +574,7 @@ foreach (var tier in tiers)
 
 ### `GetRooms`
 
-Gets available tournament rooms of one room type, optionally filtered by tier.
+Gets available rooms of one room type, optionally filtered by tier.
 
 **Signature:**
 ```csharp
@@ -588,7 +590,7 @@ public UniTask<List<RoomViewModel>> GetRooms(
 **Returns:** `UniTask<List<RoomViewModel>>` - List of available rooms
 
 **Description:**
-Retrieves list of available tournament rooms of the given type. Can be filtered by tier or retrieve all rooms. Without `roomType` only single-player rooms are listed.
+Retrieves list of available rooms of the given type. Can be filtered by tier or retrieve all rooms. Without `roomType` only single-player rooms are listed.
 
 **RoomViewModel Properties:**
 - `Guid` (string) - Unique room identifier
@@ -703,7 +705,7 @@ MyGameSettings parsed = await FunticoSDK.Instance.GetRoomSettingsObject<MyGameSe
 
 ### `JoinRoom`
 
-Joins a tournament room and creates a game session.
+Joins a room and creates a game session. Rooms and tournaments are separate: this call is for rooms; tournaments use `JoinTournament` and `EnterTournament`.
 
 **Signature:**
 ```csharp
@@ -716,7 +718,7 @@ public UniTask<RoomData> JoinRoom(string roomGuid)
 **Returns:** `UniTask<RoomData>` - Room session data containing event ID and session ID (or null if join failed)
 
 **Description:**
-Attempts to join a tournament room. Automatically handles entry fee payment, voucher usage, and session creation. Returns room data needed to start the game session.
+Attempts to join a room. Automatically handles entry fee payment, voucher usage, and session creation. Returns room data needed to start the game session.
 
 **RoomData Properties:**
 - `EventId` (string) - Event/Room identifier
@@ -1228,9 +1230,11 @@ public async void OnMatchComplete(List<PlayerResult> results)
 
 ## Special Tournaments Methods
 
+**Who creates the tournaments.** Funtico creates and schedules tournaments together with your game; a studio does not create them. Your game lists them with `GetTournaments`. To test on staging, ask your Funtico contact for a test tournament.
+
 These methods provide access to the Funtico Special Tournaments system — timed competitive events with prize pools, leaderboards, and community groupings.
 
-One attempt goes: `JoinTournament` → `EnterTournament` → play → `ResultTournament_Client` (or `ResultTournament` on a server) with `TournamentEnterData.TournamentScoreUuid` as the `saveScoreId`. Every further attempt starts with a new `JoinTournament`. The tournament methods take the id as a `Guid`: use `Guid.Parse(tournament.Guid)`.
+One attempt goes: `JoinTournament` → `EnterTournament` → play → `ResultTournament_Client` (or `ResultTournament` on a server) with `TournamentEnterData.TournamentScoreUuid` as the `saveScoreId`. Every further attempt starts with a new `JoinTournament`. Call `JoinTournament` before every `EnterTournament`, and never between `EnterTournament` and sending the result: joining ends an open, unsent attempt as a failure. The tournament methods take the id as a `Guid`: use `Guid.Parse(tournament.Guid)`.
 
 ### `GetTournaments`
 
@@ -1464,6 +1468,7 @@ else
 
 **Important Notes:**
 - A join covers one game attempt: call `JoinTournament` again before every `EnterTournament`, including a replay of a tournament the player has already joined
+- Never call `JoinTournament` between `EnterTournament` and sending the result: joining ends an open, unsent attempt as a failure
 
 ---
 

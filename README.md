@@ -94,6 +94,11 @@ After installation:
 - Check that Git is installed on your system (Unity needs it for git URLs)
 - For Unity WebP: verify OpenUPM scoped registry is properly configured in Project Settings
 
+**`Failed to fetch` or a CORS error in a WebGL build (browser console, first call):**
+- The address the page is served from is not an allowed origin for Funtico. The SDK cannot call Funtico at all until this works, so the Developer Portal's "Listening for your build" panel stays empty
+- For local testing, serve the WebGL build from `http://localhost:8080`
+- For a hosted build, send your Funtico contact the exact origin of the build (scheme, host and port) so it can be allowed
+
 **Compilation errors:**
 - Clear Package Manager cache: delete `Library/PackageCache` folder
 - Restart Unity Editor
@@ -150,11 +155,12 @@ public class MyErrorHandler : IErrorHandler
 
 The SDK requires the following keys:
 
-- **Public Game Key** - public key for your game
-- **Private Game Key** - private key for your game
-- **User Token** - user token from Funtico platform
+- **Public Game Key** and **Private Game Key**: in the Developer Portal, open your game, then **Keys & access**
+- **User Token** - the player token from the Funtico platform (the Developer Portal's snippet calls the same value the player token)
 
-⚠️ **Important**: Never publish your private key publicly!
+**Where the user token comes from.** In a WebGL build, Funtico opens your page with `?token=<player token>` added to the address; read it from the URL (see "How Funtico opens your game" in the Developer Portal, under **SDKs & docs**). In the Unity Editor or a local build nothing adds it: open your game's **Connect** page in the Developer Portal, press **Copy a player token** (the same button is in the ⋯ menu of the game card on **Games**), and pass that value.
+
+**Important**: Never publish your private key publicly. Putting it in the build is the quickest way to start and is fine for testing and small games; for a public game, keep it on your own signing server and use the signer overload of `Initialize` (see [USAGE.md](./USAGE.md)).
 
 ## Environments
 
@@ -172,7 +178,7 @@ If you encounter issues:
 1. Check that all dependencies are installed
 2. Make sure you're using an up-to-date Unity version (2021.3+)
 3. Verify your access keys are correct
-4. Contact Funtico Games technical support
+4. Contact your Funtico contact
 
 ---
 
