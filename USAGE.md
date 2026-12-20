@@ -17,7 +17,8 @@ Complete reference guide for all public methods in Funtico SDK.
 11. [Ghost Matchmaking Methods](#ghost-matchmaking-methods)
 12. [Community Goal Methods](#community-goal-methods)
 13. [Quests and Loadout Methods](#quests-and-loadout-methods)
-14. [Usage Examples](#usage-examples)
+14. [Saves Methods](#saves-methods)
+15. [Usage Examples](#usage-examples)
 
 ---
 
@@ -101,6 +102,7 @@ public interface IPayloadSigner
 | `ReportGhostResult` | `Sign` | `Ghost` | `matchId` |
 | `CompleteGoalAttempt` | `Sign` | `CommunityGoal` | the attempt id |
 | `ReportQuestFacts` | `Sign` | `QuestFact` | the report id (lowercase, with hyphens) |
+| `PutSave`, `DeleteSave` with `signed: true` | `Sign` | `Save` | the write id (lowercase, with hyphens) |
 | `CreateSession_Client`, `UpdateSession_Client` | `EncryptSession` | | the player's `UserId` |
 | `ReconnectToUnfinishedSession_Client` | `DecryptSession` | | the player's `UserId` |
 
@@ -4101,6 +4103,202 @@ foreach (PlayerLoadoutDto player in others?.Players ?? new List<PlayerLoadoutDto
 - Quest progress is counted by the server; tournament results can reach quests some time after the tournament ends, not at once
 - The last error belongs to the most recent Quests or Loadout call that finished; check it right after the call that returned null
 - No call lets a game grant a cosmetic: they come from quest rewards and support only
+
+---
+
+## Saves Methods
+
+Your game can keep a player's progress (position, map, inventory, quests) on the Funtico side and read it back on any device. A save is your own JSON text in a named slot, separate for every player and every game. Funtico never reads or changes it: `GetSave` returns exactly the text you wrote, so a hash of it and 64-bit numbers in it stay valid. Saves need no setup. They need a signed-in player; keep a guest's progress on the device.
+
+> **A player can edit their save.** The client writes it, so treat it like any other data from the client: no rewards, currency, items or leaderboard scores may depend on it. If your game has its own server that can check the progress, ask Funtico to accept signed writes only (see [Signed writes](#signed-writes)).
+
+**How writes work:** every write makes a new `Revision`, and the next write names the revision it replaces as `expectedRevision`. If another device or tab saved in between, the write fails with `Conflict` and nothing is lost. There is no way to overwrite without knowing the current revision.
+
+**Limits**, unless Funtico set others for your game:
+
+| Limit | Value |
+|---|---|
+| Slots per player | 5 |
+| Size of one save | 256 KB (UTF-8 bytes of the JSON text) |
+| Writes and deletes per player | 30 a minute, all slots together |
+| Slot name | 1-32 characters of `a-z`, `0-9`, `_`, `-` |
+
+**Good practice:**
+- Save at moments that matter and, if you need it, on a timer of 30 seconds or more. Do not count on saving in `OnApplicationQuit`: a browser may stop the request.
+- Send one write of a slot at a time. Two writes with the same `expectedRevision` conflict with each other.
+- A `null` response means the call **failed**. An empty slot is a response whose `Save` is `null`. Never start a new game on a failed read.
+- Raise `schemaVersion` when the format of your data changes, and check `SchemaVersion` before you use a save. A version newer than your build knows comes from a newer build on another device: ask the player to update, and do not overwrite it.
+
+**Usage:**
+```csharp
+private const string Slot = "world";
+private const int Schema = 3;
+private long _revision;   // 0 = the slot is empty
+private bool _saving;
+
+public async UniTask<bool> Load()
+{
+    var response = await FunticoSDK.Instance.GetSave(Slot);
+    if (response == null)
+        return false;                       // failed: show "try again", do not start a new game
+    if (response.Save == null)
+    {
+        StartNewGame();
+        return true;
+    }
+    if (response.Save.SchemaVersion > Schema)
+    {
+        AskToUpdateTheGame();
+        return false;
+    }
+
+    _revision = response.Save.Revision;
+    TimeSpan away = response.ServerTime - response.Save.UpdatedAt;   // the server's clock, not the device's
+    Restore(response.Save.DataJson, response.Save.SchemaVersion, away);
+    return true;
+}
+
+public async UniTask<bool> Save(string dataJson)
+{
+    if (_saving) return false;              // one write at a time
+    _saving = true;
+    try
+    {
+        Guid? writeId = null;
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var saved = await FunticoSDK.Instance.PutSave(Slot, dataJson, _revision, Schema, writeId);
+            if (saved != null)
+            {
+                _revision = saved.Revision;
+                return true;
+            }
+
+            var error = FunticoSDK.Instance.GetLastSaveError();
+            if (error.Error == SaveErrorCodes.Conflict)
+                AskWhichProgressToKeep();   // another device saved: read the slot again first
+            if (error.Error != SaveErrorCodes.RequestFailed && error.Error != SaveErrorCodes.Busy)
+                return false;
+
+            writeId = error.WriteId;        // the same id: never written twice
+            await UniTask.Delay(2000, ignoreTimeScale: true);
+        }
+        return false;
+    }
+    finally
+    {
+        _saving = false;
+    }
+}
+```
+
+### `GetSave`
+
+Reads a save with its data.
+
+**Signature:**
+```csharp
+public UniTask<SaveResponse> GetSave(string slot)
+```
+
+**Returns:** `UniTask<SaveResponse>` - `null` on failure, otherwise:
+- `Save` - `null` when the slot is empty, otherwise `Slot`, `DataJson` (exactly the text that was written), `Revision` (the `expectedRevision` of the next write), `SchemaVersion`, `Size` (UTF-8 bytes) and `UpdatedAt` (UTC)
+- `ServerTime` - The server's clock when it was read (UTC). `ServerTime - Save.UpdatedAt` is how long the player was away
+
+### `PutSave`
+
+Writes a save.
+
+**Signature:**
+```csharp
+public UniTask<SavePutResponse> PutSave(string slot, string dataJson, long expectedRevision = 0, int schemaVersion = 1,
+    Guid? writeId = null, bool signed = false)
+```
+
+**Parameters:**
+- `slot` - The slot name
+- `dataJson` - Your JSON text, for example from `JsonUtility.ToJson`
+- `expectedRevision` - The `Revision` from your last `GetSave` or `PutSave` of this slot. Leave it at 0 only when the slot is empty; if it is not, the call fails with `Conflict`
+- `schemaVersion` - Your number for the format of the data, 1 or more
+- `writeId` - The id of this one write. The SDK makes one when you leave it out
+- `signed` - `true` signs the write with the game's signer
+
+**Returns:** `UniTask<SavePutResponse>` - `Slot`, `Revision`, `UpdatedAt`, or `null` on failure
+
+**Retrying:** after `RequestFailed` or `Busy`, call `PutSave` again with the same arguments and `GetLastSaveError().WriteId`. If the first try did go through, you get the revision it made instead of a `Conflict`.
+
+### `ListSaves`
+
+The player's saves in this game, by slot name, without their data.
+
+**Signature:**
+```csharp
+public UniTask<SavesResponse> ListSaves()
+```
+
+### `DeleteSave`
+
+Deletes a save and its backups. A save that is not at `expectedRevision` is kept, and the call fails with `Conflict`.
+
+**Signature:**
+```csharp
+public UniTask<SaveDeleteResponse> DeleteSave(string slot, long expectedRevision, Guid? writeId = null, bool signed = false)
+```
+
+**Returns:** `UniTask<SaveDeleteResponse>` - `Deleted` is `false` when the slot was already empty. `null` on failure
+
+### `ListSaveBackups` and `GetSaveBackup`
+
+Older versions of a save. While the game saves, a version is kept about once an hour, and always when the `schemaVersion` changes. The 3 newest are kept, plus the newest one from before a `schemaVersion` change. To restore one, write its `DataJson` back with `PutSave` over the current revision.
+
+**Signature:**
+```csharp
+public UniTask<SaveBackupsResponse> ListSaveBackups(string slot)
+public UniTask<SaveResponse> GetSaveBackup(string slot, long revision)
+```
+
+`GetSaveBackup` answers with `Save` = `null` when that version is no longer kept.
+
+### Signed writes
+
+Funtico can switch your game to signed writes only. Then a write without `signed: true` fails with `SignatureRequired`, and reading works as before. This protects the save only when the private key is not in the client, that is when you initialize with your own `IPayloadSigner` whose backend checks the progress.
+
+With `signed: true` the SDK calls `Sign` with `PayloadKind.Save`, the write id as the salt id, and this JSON:
+
+```json
+{"WriteId":"…","UserId":101,"Action":"put","Slot":"world","ExpectedRevision":12,"SchemaVersion":3,"DataJson":"{…}"}
+```
+
+`Action` is `put` or `delete`; a delete has no `SchemaVersion` and no `DataJson`. A signed write is accepted only for that player, slot and revision.
+
+What your backend must do before it signs:
+1. Find out from the player's token who the player is, and refuse any other `UserId`.
+2. Read the current save itself with that token and refuse when its `Revision` is not `ExpectedRevision` (0 for an empty slot). Never take the previous state from the client.
+3. Check that `DataJson` can follow from that save.
+4. Refuse `delete`, or a deleted save can be replaced by the player's old first save. To let a player start over, sign a write of a fresh world instead.
+
+### `GetLastSaveError`
+
+Why the last Saves call failed, or `null` if it succeeded. Read it right after the call.
+
+**Signature:**
+```csharp
+public SaveErrorResponse GetLastSaveError()
+```
+
+**Returns:** `Error` (below), `Message`, `CurrentRevision` (with `Conflict`: the slot's revision now, 0 when it is empty), `RetryAfterSeconds` (with `RateLimited`) and `WriteId` (the write that failed; `null` for reads).
+
+**SaveErrorCodes:**
+- `Conflict` - The slot is not at `expectedRevision`. Nothing was written. Read the slot again and let the player choose
+- `SaveTooLarge` - The save is over the game's size limit
+- `TooManySaves` - The player already has as many slots as the game allows
+- `RateLimited` - Too many writes in a minute
+- `InvalidSlot`, `InvalidData`, `InvalidRequest` - The slot name, the JSON or another argument is not valid, or the `writeId` was already used for other data
+- `SignatureRequired`, `InvalidSignature` - The game accepts signed writes only, or the signature does not match the game, player or slot
+- `Busy` - Other writes of this player are in progress; try again with the same `writeId`
+- `SavesDisabled` - Saves are switched off for this game
+- `GuestNotAllowed`, `Unauthorized` - No player is signed in, or the sign-in is not valid
+- `RequestFailed` - No answer, an unexpected one, or the signer could not sign. Whether the save was written is not known: repeat the write with the same `writeId`
 
 ---
 

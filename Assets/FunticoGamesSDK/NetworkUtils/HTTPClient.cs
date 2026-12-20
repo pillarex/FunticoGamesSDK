@@ -124,6 +124,9 @@ namespace FunticoGamesSDK.NetworkUtils
         public static Task<Tuple<bool, T>> Put<T>(string endPoint, object data, Action<UnityWebRequest> errorHandler = null, string tokenToUse = null) =>
             Send<T>(RequestType.PUT, endPoint, data, errorHandler, tokenToUse);
 
+        public static Task<Tuple<bool, T>> Delete<T>(string endPoint, Action<UnityWebRequest> errorHandler = null, string tokenToUse = null) =>
+            Send<T>(RequestType.DELETE, endPoint, null, errorHandler, tokenToUse);
+
         private static async Task<Tuple<bool, T>> Send<T>(RequestType type, string endPoint, object data, Action<UnityWebRequest> errorHandler, string tokenToUse)
         {
             using UnityWebRequest getRequest = CreateRequest(endPoint, tokenToUse, type, data);
@@ -172,8 +175,9 @@ namespace FunticoGamesSDK.NetworkUtils
 
         private static async Task DelayAsync(float secondsDelay)
         {
-            float startTime = Time.time;
-            while (Time.time < startTime + secondsDelay) await Task.Yield();
+            // Unscaled: calls must also finish while the game is paused with Time.timeScale = 0.
+            float startTime = Time.unscaledTime;
+            while (Time.unscaledTime < startTime + secondsDelay) await Task.Yield();
         }
 
         public static async Task<string> Post(string endPoint, object data, string tokenToUse = null)
@@ -293,6 +297,7 @@ namespace FunticoGamesSDK.NetworkUtils
             GET = 0,
             POST = 1,
             PUT = 2,
+            DELETE = 3,
         }
     }
 

@@ -68,6 +68,7 @@ namespace FunticoGamesSDK
 			SetupCommunityGoalProvider();
 			SetupQuestsProvider();
 			SetupPurchasesProvider();
+			SetupSavesProvider();
 			HTTPClient.Setup(publicGameKey, privateGameKey, _sessionId, _authDataProvider, errorHandler);
 			await WarmupServices();
 		}

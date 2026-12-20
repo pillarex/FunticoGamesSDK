@@ -156,6 +156,12 @@ namespace FunticoGamesSDK
 
         #endregion
 
+        #region Saves
+
+        public static string Saves => API + "/Saves";
+
+        #endregion
+
         #region Quests
 
         public static string Get_Quests => API + "/Quests";

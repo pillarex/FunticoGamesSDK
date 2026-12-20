@@ -28,6 +28,9 @@ namespace FunticoGamesSDK.Encryption
 
         /// <summary>ReportQuestFacts. Salt id: the report id (lowercase, with hyphens).</summary>
         QuestFact = 6,
+
+        /// <summary>PutSave and DeleteSave with signed: true. Salt id: the write id (lowercase, with hyphens).</summary>
+        Save = 7,
     }
 
     /// <summary>A signed result, as the API expects it: the encrypted payload and its hash.</summary>
