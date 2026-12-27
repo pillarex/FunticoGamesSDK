@@ -50,6 +50,105 @@ namespace FunticoGamesSDK.APIModels
 
         /// <summary>Extra attempts the chain sells for PLAYR; null when it sells none.</summary>
         public CommunityGoalPaidAttempts PaidAttempts { get; set; }
+
+        /// <summary>What an attempt pays for its own result: every threshold it reaches pays, once. Empty when the chain has none.</summary>
+        public List<CommunityGoalResultReward> ResultRewards { get; set; } = new List<CommunityGoalResultReward>();
+
+        /// <summary>
+        /// True when an attempt's own rewards are paid only after its replay has been checked: send the replay with
+        /// CompleteGoalAttempt. Without one the rewards wait for a person.
+        /// </summary>
+        public bool RewardsAfterCheck { get; set; }
+    }
+
+    /// <summary>One reward threshold of an attempt's result.</summary>
+    public class CommunityGoalResultReward
+    {
+        /// <summary>Unique among the chain's thresholds.</summary>
+        public string Name { get; set; }
+
+        /// <summary>What to show for it ("Floor 3"); may be null.</summary>
+        public string Label { get; set; }
+
+        /// <summary>Which attempts it is for: "Any", "Free" or "Paid".</summary>
+        public string For { get; set; }
+
+        /// <summary>The key of the result's metrics it looks at; null = the contribution.</summary>
+        public string Metric { get; set; }
+
+        /// <summary>Reached when that number is at least this.</summary>
+        public long Min { get; set; }
+
+        /// <summary>The reward's Key once paid.</summary>
+        public string Code { get; set; }
+
+        /// <summary>What it pays, for display.</summary>
+        public List<CommunityGoalRewardDisplayDto> Display { get; set; } = new List<CommunityGoalRewardDisplayDto>();
+    }
+
+    /// <summary>Where an attempt's own rewards are (<see cref="CompleteGoalAttemptResponse.RewardsStatus"/>).</summary>
+    public static class GoalAttemptRewardStatuses
+    {
+        /// <summary>The attempt earned nothing of its own.</summary>
+        public const string None = "None";
+
+        /// <summary>The replay is being checked; the rewards follow by themselves.</summary>
+        public const string Checking = "Checking";
+
+        /// <summary>The check could not confirm the result; a person will decide.</summary>
+        public const string Review = "Review";
+
+        /// <summary>The rewards are on their way.</summary>
+        public const string Queued = "Queued";
+
+        /// <summary>Refused after a review.</summary>
+        public const string Rejected = "Rejected";
+    }
+
+    /// <summary>A completed attempt whose rewards wait for a check.</summary>
+    public class GoalAttemptPending
+    {
+        public Guid AttemptId { get; set; }
+        public Guid GoalId { get; set; }
+        public bool Paid { get; set; }
+        public DateTime CompletedAt { get; set; }
+
+        /// <summary>What the attempt counted.</summary>
+        public long Accepted { get; set; }
+
+        /// <summary>"Checking" or "Review" (<see cref="GoalAttemptRewardStatuses"/>).</summary>
+        public string RewardsStatus { get; set; }
+    }
+
+    /// <summary>The replay of an attempt, for the check before its rewards are paid. Never shown to other players.</summary>
+    public class GoalAttemptReplay
+    {
+        /// <summary>The version of your simulation, as your verifier names it.</summary>
+        public int SimVersion { get; set; }
+
+        /// <summary>The hash of your game's rules, as your verifier names it (1-64 characters).</summary>
+        public string ContentHash { get; set; }
+
+        /// <summary>The replay itself, in any format your verifier reads; up to 3 MB.</summary>
+        public byte[] Data { get; set; }
+    }
+
+    /// <summary>Response of GetCommunityGoals: the game's community goals.</summary>
+    public class CommunityGoalListResponse
+    {
+        public List<CommunityGoalListItem> Items { get; set; } = new List<CommunityGoalListItem>();
+    }
+
+    public class CommunityGoalListItem
+    {
+        /// <summary>The chain key, for GetCommunityGoal.</summary>
+        public string Key { get; set; }
+        public string Name { get; set; }
+
+        /// <summary>The open goal; null while the chain waits for its next one.</summary>
+        public Guid? GoalId { get; set; }
+        public string GoalName { get; set; }
+        public DateTime? EndsAt { get; set; }
     }
 
     /// <summary>The paid attempts of a chain. A paid attempt counts in the goal like a free one.</summary>
@@ -265,6 +364,12 @@ namespace FunticoGamesSDK.APIModels
         /// </summary>
         public GoalAttemptDto OpenAttempt { get; set; }
 
+        /// <summary>
+        /// Completed attempts whose rewards still wait for a check, newest first (up to 10). Once released, the rewards
+        /// show in GetRecentRewards with RunId "goal-attempt-" + the attempt id without dashes.
+        /// </summary>
+        public List<GoalAttemptPending> PendingRewards { get; set; } = new List<GoalAttemptPending>();
+
         /// <summary>Settled goals: the player's final place.</summary>
         public int? FinalPlace { get; set; }
 
@@ -439,10 +544,13 @@ namespace FunticoGamesSDK.APIModels
         public DateTime ResetsAt { get; set; }
 
         /// <summary>
-        /// A completed paid attempt: what it paid on top of its contribution (the chain's PaidAttempts.Rewards), each with its
-        /// delivery status; empty for a free attempt or when it earned none. The same on a repeated completion.
+        /// What the attempt itself paid on top of its contribution (the chain's ResultRewards and PaidAttempts.Rewards), each
+        /// with its delivery status; empty when it earned none or while RewardsStatus is "Checking" or "Review".
         /// </summary>
         public List<RecentReward> Rewards { get; set; } = new List<RecentReward>();
+
+        /// <summary>Where the attempt's own rewards are: one of <see cref="GoalAttemptRewardStatuses"/>.</summary>
+        public string RewardsStatus { get; set; }
     }
 
     /// <summary>Response of GetCommunityGoalLeaderboard: contributors ranked by score.</summary>
@@ -637,8 +745,11 @@ namespace FunticoGamesSDK.APIModels
         /// <summary>The contribution is not a whole number of zero or more.</summary>
         public const string InvalidContribution = "InvalidContribution";
 
-        /// <summary>startData (8 KB) or strikeData (16 KB) is too long in UTF-8; nothing was spent or counted, the attempt stays open.</summary>
+        /// <summary>startData (8 KB in UTF-8), strikeData (16 KB) or the replay (3 MB) is too long; nothing was spent or counted, the attempt stays open.</summary>
         public const string DataTooLarge = "DataTooLarge";
+
+        /// <summary>The replay names no build or could not be read; nothing was counted, the attempt stays open.</summary>
+        public const string InvalidReplay = "InvalidReplay";
 
         /// <summary>No such best strike on this goal any more (the player has struck harder since, or was removed).</summary>
         public const string StrikeNotFound = "StrikeNotFound";

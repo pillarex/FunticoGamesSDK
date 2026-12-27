@@ -3433,7 +3433,7 @@ public UniTask<GhostReportResponse> ReportGhostResult(Guid matchId, GhostOutcome
 - `matchId` - `GhostMatch.MatchId`
 - `outcome` - `GhostOutcome.Win`, `GhostOutcome.Loss` or `GhostOutcome.Draw`, from the player's point of view
 - `fightHash` - Optional: your hash of the fight (e.g. of its seed and inputs), kept with the match so the fight can be checked later. Up to 128 characters are kept
-- `matchData` - Optional: your evidence for a later check of this fight, in your own format (for example your run's log up to and including this fight). It is signed together with the report and kept with the match. At most 32 KB in UTF-8: a larger one fails with `DataTooLarge` and nothing is recorded, so report again without it
+- `matchData` - Optional: your evidence for a later check of this fight, in your own format (for example your run's log up to and including this fight). It is signed together with the report and kept with the match. At most 256 KB in UTF-8: a larger one fails with `DataTooLarge` and nothing is recorded, so report again without it
 - `facts` - Optional: quest facts of this fight (see [`ReportQuestFacts`](#reportquestfacts)), signed together with the result. Invalid facts are left out with a logged error; the result itself is still sent
 
 **Returns:** `UniTask<GhostReportResponse>` - The result, or null on failure

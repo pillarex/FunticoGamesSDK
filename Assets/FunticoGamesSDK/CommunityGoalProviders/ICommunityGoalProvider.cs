@@ -14,6 +14,9 @@ namespace FunticoGamesSDK.CommunityGoalProviders
     /// </summary>
     public interface ICommunityGoalProvider
     {
+        /// <summary>Lists the game's community goals: the keys to ask for and what is open now. Returns null on failure.</summary>
+        UniTask<CommunityGoalListResponse> GetCommunityGoals();
+
         /// <summary>
         /// Fetches the chain's open goal (or its latest one while the next is not open yet) and, for a
         /// signed-in player, the player's own state. Returns null on failure.
@@ -80,9 +83,13 @@ namespace FunticoGamesSDK.CommunityGoalProviders
         /// Optional: quest facts of this attempt (see ReportQuestFacts), signed with the result. Invalid facts are
         /// left out with a logged error; the result itself is still sent.
         /// </param>
+        /// <param name="replay">
+        /// Optional: the replay for the check of a chain with <c>RewardsAfterCheck</c>, up to 3 MB. Too long:
+        /// <c>DataTooLarge</c>, nothing counted, the attempt stays open.
+        /// </param>
         UniTask<CompleteGoalAttemptResponse> CompleteGoalAttempt(GoalAttemptDto attempt, long contribution,
             double? clientDurationSeconds = null, IDictionary<string, double> metrics = null, string fightHash = null,
-            string strikeData = null, IList<QuestFact> facts = null);
+            string strikeData = null, IList<QuestFact> facts = null, GoalAttemptReplay replay = null);
 
         /// <summary>
         /// Fetches a player's best strike on a goal by the <c>BestStrikeId</c> of their leaderboard row, with the

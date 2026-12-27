@@ -525,7 +525,8 @@ namespace FunticoGamesSDK.RoomsProviders
                         prizeModel.Sprite = await AssetsLoader.LoadSpriteAsync(rewardPrizeAutomated.Item.Image, new TextureResizeOptions(Constants.PRIZE_PREFERRED_SIZE));
                     break;
                 default:
-                    throw new ArgumentOutOfRangeException();
+                    // A prize this SDK has no picture for must not cost the player the rooms list.
+                    break;
             }
 
             return prizeModel;

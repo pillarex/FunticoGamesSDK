@@ -28,6 +28,17 @@ namespace FunticoGamesSDK.CommunityGoalProviders
         // The read methods go through HTTPClient like every other call: it always sends the game key
         // and adds the player's token only when there is one, so they work before sign-in too.
 
+        public async UniTask<CommunityGoalListResponse> GetCommunityGoals()
+        {
+            var response = await Get<CommunityGoalListResponse>(APIConstants.Get_Community_Goal, "list");
+            if (response == null)
+                return null;
+
+            response.Items ??= new List<CommunityGoalListItem>();
+            response.Items.RemoveAll(item => item == null);
+            return response;
+        }
+
         public async UniTask<CommunityGoalResponse> GetCommunityGoal(string chainKey)
         {
             if (string.IsNullOrEmpty(chainKey))
@@ -69,7 +80,7 @@ namespace FunticoGamesSDK.CommunityGoalProviders
 
         public async UniTask<CompleteGoalAttemptResponse> CompleteGoalAttempt(GoalAttemptDto attempt, long contribution,
             double? clientDurationSeconds = null, IDictionary<string, double> metrics = null, string fightHash = null,
-            string strikeData = null, IList<QuestFact> facts = null)
+            string strikeData = null, IList<QuestFact> facts = null, GoalAttemptReplay replay = null)
         {
             if (attempt == null || attempt.AttemptId == Guid.Empty || attempt.GoalId == Guid.Empty)
                 return Fail<CompleteGoalAttemptResponse>(CommunityGoalErrorCodes.AttemptNotFound,
@@ -93,6 +104,7 @@ namespace FunticoGamesSDK.CommunityGoalProviders
                 Metrics = metrics != null ? new Dictionary<string, double>(metrics) : null,
                 FightHash = fightHash,
                 StrikeData = string.IsNullOrEmpty(strikeData) ? null : strikeData,
+                Replay = replay?.Data is { Length: > 0 } ? replay : null,
                 Facts = QuestFactsCheck.ForResult(facts, "Community Goal attempt")
             };
 
@@ -241,7 +253,10 @@ namespace FunticoGamesSDK.CommunityGoalProviders
         {
             var response = await Post<CompleteGoalAttemptResponse>(APIConstants.Post_Community_Goal_Attempt_Complete, request, "attempt complete");
             if (response != null)
+            {
                 response.MilestonesCrossed ??= new List<double>();
+                response.Rewards = Normalize(response.Rewards);
+            }
             return response;
         }
 
@@ -345,17 +360,31 @@ namespace FunticoGamesSDK.CommunityGoalProviders
                 return null;
 
             if (response.Chain != null)
+            {
                 response.Chain.Milestones ??= new List<double>();
+                response.Chain.ResultRewards ??= new List<CommunityGoalResultReward>();
+                response.Chain.ResultRewards.RemoveAll(reward => reward == null);
+                foreach (var reward in response.Chain.ResultRewards)
+                    reward.Display ??= new List<CommunityGoalRewardDisplayDto>();
+            }
             Normalize(response.Goal);
             if (response.Me != null)
             {
                 Normalize(response.Me.OpenAttempt);
-                response.Me.Rewards ??= new List<RecentReward>();
-                response.Me.Rewards.RemoveAll(reward => reward == null);
-                foreach (var reward in response.Me.Rewards)
-                    reward.Items ??= new List<RecentRewardItem>();
+                response.Me.Rewards = Normalize(response.Me.Rewards);
+                response.Me.PendingRewards ??= new List<GoalAttemptPending>();
+                response.Me.PendingRewards.RemoveAll(pending => pending == null);
             }
             return response;
+        }
+
+        private static List<RecentReward> Normalize(List<RecentReward> rewards)
+        {
+            rewards ??= new List<RecentReward>();
+            rewards.RemoveAll(reward => reward == null);
+            foreach (var reward in rewards)
+                reward.Items ??= new List<RecentRewardItem>();
+            return rewards;
         }
 
         /// <summary>Guarantees non-null lists so callers can read them without null checks.</summary>
@@ -390,6 +419,9 @@ namespace FunticoGamesSDK.CommunityGoalProviders
             public Dictionary<string, double> Metrics { get; set; }
             public string FightHash { get; set; }
             public string StrikeData { get; set; }
+
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public GoalAttemptReplay Replay { get; set; }
 
             [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
             public List<QuestFact> Facts { get; set; }

@@ -149,7 +149,8 @@ namespace FunticoGamesSDK.HallOfFameProviders
                     }
                     break;
                 default:
-                    throw new ArgumentOutOfRangeException();
+                    // A prize this SDK has no picture for must not cost the player the whole table.
+                    break;
             }
             return prizeModel;
         }

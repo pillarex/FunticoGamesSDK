@@ -30,19 +30,20 @@ namespace FunticoGamesSDK.APIModels.Converters
 			JsonSerializer serializer)
 		{
 			var jsonObject = JObject.Load(reader);
-			if (!jsonObject.TryGetValue("type", StringComparison.OrdinalIgnoreCase, out JToken typeToken))
-			{
-				throw new JsonSerializationException("Missing 'type' field in JSON.");
-			}
+			var typeToken = jsonObject.GetValue("type", StringComparison.OrdinalIgnoreCase);
 
-			if (!Enum.TryParse(typeToken.ToString(), out PrizeType type))
+			// A kind of prize newer than this SDK is shown as a placeholder: throwing here would lose every room or
+			// tournament of the same response.
+			if (!Enum.TryParse(typeToken?.ToString(), out PrizeType type) || !PrizeTypeMapping.TryGetValue(type, out Type prizeType))
 			{
-				throw new JsonSerializationException($"Unknown prize type: {typeToken}");
-			}
-
-			if (!PrizeTypeMapping.TryGetValue(type, out Type prizeType))
-			{
-				throw new JsonSerializationException($"Unknown prize type: {type}");
+				Logging.Logger.LogWarning($"Unknown prize type: {typeToken}. Update the SDK to show it.");
+				return new ManualPrize
+				{
+					Type = PrizeType.Placeholder,
+					Name = Text(jsonObject, "name"),
+					Description = Text(jsonObject, "description"),
+					ImageUrl = Text(jsonObject, "image_url")
+				};
 			}
 
 			var prize = (Prize)Activator.CreateInstance(prizeType);
@@ -51,6 +52,9 @@ namespace FunticoGamesSDK.APIModels.Converters
 
 			return prize;
 		}
+
+		private static string Text(JObject prize, string field) =>
+			prize.GetValue(field, StringComparison.OrdinalIgnoreCase) is { Type: JTokenType.String } value ? (string)value : null;
 
 		public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
 		{

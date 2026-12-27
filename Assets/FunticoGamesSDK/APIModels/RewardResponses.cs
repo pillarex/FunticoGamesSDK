@@ -53,6 +53,9 @@ namespace FunticoGamesSDK.APIModels
         public string Name { get; set; }
         public string ImageUrl { get; set; }
         public int Amount { get; set; }
+
+        /// <summary>True for shards of the item (Amount = shard count): draw the shard badge over the picture.</summary>
+        public bool IsShard { get; set; }
     }
 
     /// <summary>Values of <see cref="RecentReward.Status"/>.</summary>

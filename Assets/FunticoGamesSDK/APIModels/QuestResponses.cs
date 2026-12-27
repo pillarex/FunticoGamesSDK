@@ -117,6 +117,15 @@ namespace FunticoGamesSDK.APIModels
         public long? ItemId { get; set; }
         public string Name { get; set; }
 
+        /// <summary>The item's picture; may be null. For shards (<see cref="IsShard"/>) it is still the whole item's picture.</summary>
+        public string ImageUrl { get; set; }
+
+        /// <summary>True when the reward is shards of the item, not the item itself: draw the shard badge over the picture.</summary>
+        public bool IsShard { get; set; }
+
+        /// <summary>How many the player gets, for display; null means <see cref="Amount"/>.</summary>
+        public int? Quantity { get; set; }
+
         /// <summary>Type "cosmetic": the cosmetic code the reward grants; null for other rewards.</summary>
         public string Code { get; set; }
 
