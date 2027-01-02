@@ -29,6 +29,11 @@ namespace FunticoGamesSDK
 
 		public UniTask<SaveResponse> GetSaveBackup(string slot, long revision) => _savesProvider.GetSaveBackup(slot, revision);
 
+		public UniTask<PublicSaveResponse> GetPublicSave(int userId, string slot) => _savesProvider.GetPublicSave(userId, slot);
+
+		public UniTask<PublicSaveResponse> GetPublicSaveByFunticoId(int funticoId, string slot) =>
+			_savesProvider.GetPublicSaveByFunticoId(funticoId, slot);
+
 		public SaveErrorResponse GetLastSaveError() => _savesProvider.GetLastSaveError();
 	}
 }

@@ -131,6 +131,10 @@ namespace FunticoGamesSDK.SavesProviders
             return await Get<SaveResponse>($"{Url(slot)}/backups/{revision}", action);
         }
 
+        public UniTask<PublicSaveResponse> GetPublicSave(int userId, string slot) => ReadPublic("userId", userId, slot);
+
+        public UniTask<PublicSaveResponse> GetPublicSaveByFunticoId(int funticoId, string slot) => ReadPublic("funticoId", funticoId, slot);
+
         public SaveErrorResponse GetLastSaveError() => _lastError;
 
         #endregion
@@ -141,10 +145,22 @@ namespace FunticoGamesSDK.SavesProviders
 
         private static Guid NewIfEmpty(Guid? writeId) => writeId is { } given && given != Guid.Empty ? given : Guid.NewGuid();
 
-        private bool Ready(string slot, string action, Guid? writeId)
+        /// <summary>Needs no signed-in player, unlike every other save call.</summary>
+        private async UniTask<PublicSaveResponse> ReadPublic(string idName, int id, string slot)
         {
-            if (!SignedIn(action, writeId))
-                return false;
+            const string action = "read another player's save";
+            if (!ValidSlot(slot, action, null))
+                return null;
+            if (id < 1)
+                return Fail<PublicSaveResponse>(SaveErrorCodes.InvalidRequest, $"{idName} must be 1 or more.", action, null);
+
+            return await Get<PublicSaveResponse>(APIConstants.WithQuery(Url(slot) + "/public", $"{idName}={id}"), action);
+        }
+
+        private bool Ready(string slot, string action, Guid? writeId) => SignedIn(action, writeId) && ValidSlot(slot, action, writeId);
+
+        private bool ValidSlot(string slot, string action, Guid? writeId)
+        {
             if (IsSlot(slot))
                 return true;
 

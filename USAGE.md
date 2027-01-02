@@ -4264,6 +4264,31 @@ public UniTask<SaveResponse> GetSaveBackup(string slot, long revision)
 
 `GetSaveBackup` answers with `Save` = `null` when that version is no longer kept.
 
+### `GetPublicSave` and `GetPublicSaveByFunticoId`
+
+Another player's save, for example to show their base in a player profile. Only slots that Funtico opened for your game can be read, and none are open at first: tell Funtico which slot to open. Anyone can then read that slot of any player, so keep nothing personal in it, and no run in progress. Every other slot stays readable by its owner only, and writing always does. Works before sign-in.
+
+**Signature:**
+```csharp
+public UniTask<PublicSaveResponse> GetPublicSave(int userId, string slot)
+public UniTask<PublicSaveResponse> GetPublicSaveByFunticoId(int funticoId, string slot)
+```
+
+- `userId` - The player's `UserId`, as the Hall of Fame and the ghost and Community Goal leaderboards show it
+- `funticoId` - The Funtico account id of room and tournament leaderboards (`LeaderboardItemViewModel.FunticoId`, `TournamentPlayerViewModel.FunticoId`). Not the same number as `userId`
+
+**Returns:** `UniTask<PublicSaveResponse>` - `ServerTime` and `Save` (`SchemaVersion`, `UpdatedAt`, `DataJson`). `Save` is `null` when that player has saved nothing in the slot. The whole response is `null` when the slot is not open (`SlotNotPublic`) or the call failed: `GetLastSaveError()` says which.
+
+`DataJson` was written by that player's client. Check it like any outside data, and use it for display only.
+
+**Usage:**
+```csharp
+var answer = await FunticoSDK.Instance.GetPublicSaveByFunticoId(row.FunticoId, "camp");
+if (answer == null) ShowCampUnavailable();
+else if (answer.Save == null) ShowNoCampYet();
+else ShowCamp(answer.Save.DataJson);
+```
+
 ### Signed writes
 
 Funtico can switch your game to signed writes only. Then a write without `signed: true` fails with `SignatureRequired`, and reading works as before. This protects the save only when the private key is not in the client, that is when you initialize with your own `IPayloadSigner` whose backend checks the progress.
@@ -4302,6 +4327,7 @@ public SaveErrorResponse GetLastSaveError()
 - `SignatureRequired`, `InvalidSignature` - The game accepts signed writes only, or the signature does not match the game, player or slot
 - `Busy` - Other writes of this player are in progress; try again with the same `writeId`
 - `SavesDisabled` - Saves are switched off for this game
+- `SlotNotPublic` - `GetPublicSave`: the slot is not open to other players
 - `GuestNotAllowed`, `Unauthorized` - No player is signed in, or the sign-in is not valid
 - `RequestFailed` - No answer, an unexpected one, or the signer could not sign. Whether the save was written is not known: repeat the write with the same `writeId`
 

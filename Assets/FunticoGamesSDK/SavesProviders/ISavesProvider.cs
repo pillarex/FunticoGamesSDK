@@ -59,6 +59,21 @@ namespace FunticoGamesSDK.SavesProviders
         UniTask<SaveResponse> GetSaveBackup(string slot, long revision);
 
         /// <summary>
+        /// Reads another player's save in a slot that is open to everyone (Funtico opens slots for your game on request;
+        /// none are open at first). Null means the slot is not open (SlotNotPublic) or the call failed; a player who has
+        /// saved nothing is a response whose <see cref="PublicSaveResponse.Save"/> is null. Works before sign-in.
+        /// </summary>
+        /// <param name="userId">The player's UserId, as the Hall of Fame and the ghost and Community Goal leaderboards show it.</param>
+        /// <param name="slot">1-32 characters of a-z, 0-9, _ and -.</param>
+        UniTask<PublicSaveResponse> GetPublicSave(int userId, string slot);
+
+        /// <summary>
+        /// The same by Funtico account id, for room and tournament leaderboards (LeaderboardItemViewModel.FunticoId,
+        /// TournamentPlayerViewModel.FunticoId). Do not mix the two: they are different numbers.
+        /// </summary>
+        UniTask<PublicSaveResponse> GetPublicSaveByFunticoId(int funticoId, string slot);
+
+        /// <summary>
         /// Why the last Saves call failed, or null if it succeeded (or none has been made yet). Read it right after the
         /// call. Compare <c>Error</c> with <see cref="SaveErrorCodes"/>.
         /// </summary>

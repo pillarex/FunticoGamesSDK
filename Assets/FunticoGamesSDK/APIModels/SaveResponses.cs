@@ -41,6 +41,29 @@ namespace FunticoGamesSDK.APIModels
         public GameSave Save { get; set; }
     }
 
+    /// <summary>Another player's save, as GetPublicSave reads it. It cannot be written.</summary>
+    public class PublicSave
+    {
+        /// <summary>The schemaVersion it was written with.</summary>
+        public int SchemaVersion { get; set; }
+
+        /// <summary>When it was saved, by the server's clock (UTC).</summary>
+        public DateTime UpdatedAt { get; set; }
+
+        /// <summary>Exactly the text that was written. That player's client wrote it: check it like any outside data.</summary>
+        public string DataJson { get; set; }
+    }
+
+    /// <summary>What GetPublicSave and GetPublicSaveByFunticoId read.</summary>
+    public class PublicSaveResponse
+    {
+        /// <summary>The server's clock when this was read (UTC).</summary>
+        public DateTime ServerTime { get; set; }
+
+        /// <summary>The save. Null when that player has saved nothing in this slot, or has never played this game.</summary>
+        public PublicSave Save { get; set; }
+    }
+
     /// <summary>The player's saves in this game, by slot name, without their data.</summary>
     public class SavesResponse
     {
@@ -128,6 +151,9 @@ namespace FunticoGamesSDK.APIModels
 
         /// <summary>Saves are switched off for this game.</summary>
         public const string SavesDisabled = "SavesDisabled";
+
+        /// <summary>GetPublicSave: this slot is not open to other players. Funtico opens slots for your game on request.</summary>
+        public const string SlotNotPublic = "SlotNotPublic";
 
         /// <summary>No player is signed in. Saves are for signed-in players.</summary>
         public const string GuestNotAllowed = "GuestNotAllowed";
