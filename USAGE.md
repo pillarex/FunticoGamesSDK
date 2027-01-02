@@ -975,7 +975,7 @@ Retrieves leaderboard showing player rankings, scores, and rewards for a game se
 - `UserPlace` (string) - User's placement (e.g., "1st", "2nd")
 - `YourRewardsFirstRow` (List<RoomPrizeViewModel>) - User rewards (first row)
 - `YourRewardsSecondRow` (List<RoomPrizeViewModel>) - User rewards (second row)
-- `LeaderboardItems` (List<LeaderboardItemViewModel>) - All player rankings
+- `LeaderboardItems` (List<LeaderboardItemViewModel>) - All player rankings. Each item's `FunticoId` (int) is the player's Funtico account id, 0 for an empty seat: pass the ids to [`GetLoadoutsByFunticoIds`](#getloadoutsbyfunticoids) to show what each player wears
 
 **Usage:**
 ```csharp
@@ -1357,7 +1357,7 @@ Inherits all `TournamentViewModel` properties, plus:
 - `TotalPlayers` (int) - Total number of participants
 
 **TournamentPlayerViewModel Properties:**
-- `FunticoId` (int) - Player identifier in Funtico platform
+- `FunticoId` (int) - Player identifier in Funtico platform. Pass it to [`GetLoadoutsByFunticoIds`](#getloadoutsbyfunticoids) to show what the player wears
 - `Name` (string) - Player display name
 - `Place` (int) - Player's current rank
 - `Points` (int) - Player's current score
@@ -3940,7 +3940,7 @@ if (result.ClosedByMe)
 
 ## Quests and Loadout Methods
 
-Quests are missions your game describes as data in its quests config: daily orders drawn for each player, career goals, streaks, rank tracks. The server counts what the player does (room, tournament, practice, campaign, Community Goal and ghost results) and the facts your game reports itself, completes quests and pays their rewards: at once, or when the player claims a manual quest. Quests need a signed-in player; for a guest every Quests and Loadout call except `GetLoadouts` and `GetCosmeticCatalog` fails with `GuestNotAllowed` without a request.
+Quests are missions your game describes as data in its quests config: daily orders drawn for each player, career goals, streaks, rank tracks. The server counts what the player does (room, tournament, practice, campaign, Community Goal and ghost results) and the facts your game reports itself, completes quests and pays their rewards: at once, or when the player claims a manual quest. Quests need a signed-in player; for a guest every Quests and Loadout call except `GetLoadouts`, `GetLoadoutsByFunticoIds` and `GetCosmeticCatalog` fails with `GuestNotAllowed` without a request.
 
 Loadout is what a player wears: per slot of the config (a paint, a banner), one owned platform item or one owned **cosmetic**. Cosmetics are game-owned: codes of the game's cosmetic catalog (in its quests config), granted only by the server (quest rewards, support), owned per Funtico account on every device. The game keeps their art; the server knows only the codes. Cosmetics never affect a fight, a score or a reward.
 
@@ -3957,6 +3957,7 @@ public UniTask<LoadoutResponse> SetLoadout(string slot, long? itemId)
 public UniTask<LoadoutResponse> SetLoadout(string slot, string code)
 public UniTask<LoadoutResponse> ClearLoadout(string slot)
 public UniTask<LoadoutPlayersResponse> GetLoadouts(IList<int> userIds)
+public UniTask<LoadoutPlayersResponse> GetLoadoutsByFunticoIds(IList<int> funticoIds)
 public UniTask<CosmeticCatalogResponse> GetCosmeticCatalog()
 public QuestErrorResponse GetLastQuestError()
 ```
@@ -4025,6 +4026,10 @@ Turn your cosmetics screens on only when `GetLoadout` succeeds: `LoadoutDisabled
 ### `GetLoadouts`
 
 What other players wear, by `UserId` (as the Hall of Fame, the ghost leaderboard and the Community Goal leaderboard show them), at most 100 per call. Works before sign-in. `LoadoutPlayersResponse.Players` lists each player's `UserId`, `Worn` (platform item id by slot key) and `WornCodes` (cosmetic code by slot key: only codes the player owns and that are enabled). Slots with nothing worn are left out.
+
+### `GetLoadoutsByFunticoIds`
+
+The same as `GetLoadouts`, by Funtico account id: for room leaderboards (`LeaderboardItemViewModel.FunticoId`) and tournament leaderboards (`TournamentPlayerViewModel.FunticoId`), which have no `UserId`. At most 100 ids per call (`TooManyPlayers`); ids of 0 (empty seats) are skipped. Each entry of `Players` carries the `FunticoId` it was asked by: find the row by it, not by position. A player the game's server does not know comes back with `UserId` 0 and nothing worn. Do not pass these ids to `GetLoadouts`: a `FunticoId` and a `UserId` are different numbers, and you would show another player's look.
 
 Worn cosmetics in a ghost snapshot (`UploadGhostSnapshot`, `FindGhostOpponent`): put them in the snapshot's top-level `"cosmetics"` object (`{"paint":"paint_pathfinder"}`). The server replaces that object with what the uploader really owns and wears (and removes it when nothing is worn), so opponents never see looks a player has not earned. Keep it out of any checksum of the snapshot.
 

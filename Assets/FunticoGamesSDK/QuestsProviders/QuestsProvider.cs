@@ -139,9 +139,14 @@ namespace FunticoGamesSDK.QuestsProviders
             return Normalize(Complete(success, response, error, "loadout set"));
         }
 
-        public async UniTask<LoadoutPlayersResponse> GetLoadouts(IList<int> userIds)
+        public UniTask<LoadoutPlayersResponse> GetLoadouts(IList<int> userIds) =>
+            PostLoadoutPlayers(new LoadoutPlayersRequest { UserIds = userIds != null ? new List<int>(userIds) : new List<int>() });
+
+        public UniTask<LoadoutPlayersResponse> GetLoadoutsByFunticoIds(IList<int> funticoIds) =>
+            PostLoadoutPlayers(new LoadoutPlayersRequest { FunticoIds = funticoIds != null ? new List<int>(funticoIds) : new List<int>() });
+
+        private async UniTask<LoadoutPlayersResponse> PostLoadoutPlayers(LoadoutPlayersRequest body)
         {
-            var body = new LoadoutPlayersRequest { UserIds = userIds != null ? new List<int>(userIds) : new List<int>() };
             var response = await Post<LoadoutPlayersResponse>(APIConstants.Post_Loadout_Players, body, "loadouts");
             if (response == null)
                 return null;
@@ -361,7 +366,11 @@ namespace FunticoGamesSDK.QuestsProviders
 
         private class LoadoutPlayersRequest
         {
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
             public List<int> UserIds { get; set; }
+
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public List<int> FunticoIds { get; set; }
         }
 
         #endregion

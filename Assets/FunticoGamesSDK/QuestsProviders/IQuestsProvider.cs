@@ -95,6 +95,12 @@ namespace FunticoGamesSDK.QuestsProviders
         /// </summary>
         UniTask<LoadoutPlayersResponse> GetLoadouts(IList<int> userIds);
 
+        /// <summary>
+        /// The same by Funtico account id, for room and tournament leaderboards (LeaderboardItemViewModel.FunticoId,
+        /// TournamentPlayerViewModel.FunticoId). One entry per id, found by its FunticoId; ids of 0 are skipped.
+        /// </summary>
+        UniTask<LoadoutPlayersResponse> GetLoadoutsByFunticoIds(IList<int> funticoIds);
+
         /// <summary>Why the last Quests or Loadout call failed; null after a successful call.</summary>
         QuestErrorResponse GetLastQuestError();
     }

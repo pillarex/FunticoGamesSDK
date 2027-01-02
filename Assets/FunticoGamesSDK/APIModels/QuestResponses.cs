@@ -252,7 +252,11 @@ namespace FunticoGamesSDK.APIModels
 
     public class PlayerLoadoutDto
     {
+        /// <summary>The player's UserId; 0 when GetLoadoutsByFunticoIds was asked for a player the game's server does not know.</summary>
         public int UserId { get; set; }
+
+        /// <summary>The Funtico account id GetLoadoutsByFunticoIds was asked for; 0 in an answer of GetLoadouts.</summary>
+        public int FunticoId { get; set; }
 
         /// <summary>Worn item by slot key; slots with nothing worn are left out.</summary>
         public Dictionary<string, long> Worn { get; set; }

@@ -4,6 +4,8 @@ namespace FunticoGamesSDK.ViewModels
 {
     public class LeaderboardItemViewModel
     {
+        /// <summary>The player's Funtico account id (UserData.PlatformId); 0 for an empty seat. Pass it to GetLoadoutsByFunticoIds.</summary>
+        public int FunticoId { get; set; }
         public string Place { get; set; }
         public string Avatar { get; set; }
         public string Border { get; set; }

@@ -37,6 +37,8 @@ namespace FunticoGamesSDK
 
 		public UniTask<LoadoutPlayersResponse> GetLoadouts(IList<int> userIds) => _questsProvider.GetLoadouts(userIds);
 
+		public UniTask<LoadoutPlayersResponse> GetLoadoutsByFunticoIds(IList<int> funticoIds) => _questsProvider.GetLoadoutsByFunticoIds(funticoIds);
+
 		public QuestErrorResponse GetLastQuestError() => _questsProvider.GetLastQuestError();
 	}
 }

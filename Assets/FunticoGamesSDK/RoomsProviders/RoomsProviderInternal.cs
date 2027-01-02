@@ -440,6 +440,7 @@ namespace FunticoGamesSDK.RoomsProviders
 
             var result = new LeaderboardItemViewModel
             {
+                FunticoId = (int) leader.id,
                 Avatar = leader.avatar,
                 Border = leader.border,
                 IsMe = IsLocalUser(leader),
